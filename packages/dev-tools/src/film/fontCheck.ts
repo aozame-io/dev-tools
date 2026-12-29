@@ -22,6 +22,8 @@ export type CheckOptions = {
 const EMOJI = /emoji/iu;
 /** 読み終わってから、描き直されるのを待つ長さ（ミリ秒） */
 const REDRAW = 1000;
+/** そのあいだに、少なくとも聞き直す回数。遅いパソコンでは、1 回聞くだけで `REDRAW` を過ぎる */
+const TRIES = 5;
 
 /** 答えられなければ `otherwise` */
 async function orElse<T>(asked: Promise<T>, otherwise: T): Promise<T> {
@@ -111,7 +113,9 @@ export async function checkFonts(
 ): Promise<void> {
   const last = Date.now() + patience;
   const addresses = (): string[] => page.frames().map((frame) => frame.url());
-  const ask = async (until: number): Promise<string[]> => {
+  const ask = async (until: number, tries: number): Promise<string[]> => {
+    // 聞き終わった時刻で見ると、読み込み中や開きかけだった答えのまま、聞き直さずに終わる
+    const late = Date.now() > last || (Date.now() > until && tries <= 0);
     const before = addresses();
     const asked = { skipFrame, latin: latin === 'all' ? latin : await latinFamilies(page, latin) };
     // 聞き直す間に、枠が増えることがある
@@ -121,12 +125,12 @@ export async function checkFonts(
     await Promise.all(sessions.map((session) => orElse(session.detach(), undefined)));
     // 開きかけの枠（アドレスが無い）には、中身がまだ無い。調べている間に開いた枠も、見落としている
     const moved = before.includes('') || before.join('\n') !== addresses().join('\n');
-    if ((found.flat().length === 0 && !moved) || Date.now() > until) return found.flat();
+    if ((found.flat().length === 0 && !moved) || late) return found.flat();
     await page.waitForTimeout(50);
     const loading = await askFrames(page, () => document.fonts.status === 'loading', false);
-    return ask(loading.includes(true) ? Math.min(last, Date.now() + REDRAW) : until);
+    return loading.includes(true) ? ask(Date.now() + REDRAW, TRIES) : ask(until, tries - 1);
   };
-  const found = await ask(Math.min(last, Date.now() + REDRAW));
+  const found = await ask(Date.now() + REDRAW, TRIES);
   if (found.length > 0)
     throw new Error(`決めた書体でない字がある（font-family を見る）:\n${found.join('\n')}`);
 }
