@@ -16,6 +16,8 @@
     "react",
     "jsx-a11y"
   ],
+  // 自前のルール。使う側が no-restricted-syntax に足しても消えないように、名前を付けて分けてある
+  "jsPlugins": ["./jsxRules.js"],
   "categories": {
     "correctness": "error",
     "suspicious": "error",
@@ -150,6 +152,14 @@
     "react/self-closing-comp": "error",
     // innerHTML 相当（dangerouslySetInnerHTML）を禁止し、XSS の入口を塞ぐ
     "react/no-danger": "error",
+    // HTML を文字で渡すほかの書き方（innerHTML・srcDoc、`{...{ dangerouslySetInnerHTML }}`）も禁止（XSS を防ぐ）
+    "jsx-safety/no-html-string": "error",
+    // `onLoad="go()"` のように、文字で書いたスクリプトを on… に渡すのを禁止（CSP で止まり、差し込みの入口にもなる）
+    "jsx-safety/no-string-handler": "error",
+    // align・border など、いまの HTML に無い属性を禁止（見た目は CSS で決める。部品の同じ名前の props は止めない）
+    "jsx-safety/no-obsolete-attribute": "error",
+    // center・font など、いまの HTML に無い要素を禁止（見た目は CSS で決める）
+    "jsx-safety/no-obsolete-element": "error",
     // target="_blank" に rel="noreferrer" を必須にする（tabnabbing を防ぐ）
     "react/jsx-no-target-blank": "error",
     // href="javascript:..." を禁止する
