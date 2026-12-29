@@ -1,7 +1,7 @@
 {
   "name": "@aozame/dev-tools",
   "version": "0.1.9",
-  "description": "The settings, checks and tools shared by the repositories of aozame-io: for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks, lefthook, rustfmt and clippy, and for conventions, architecture, design tokens, links, CSS Modules, coverage, Rust and moving files.",
+  "description": "The settings, checks and tools shared by the repositories of aozame-io: for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks, lefthook, rustfmt and clippy, and for conventions, architecture, design tokens, links, CSS Modules, coverage, Rust moving files and recording demo videos.",
   "type": "module",
   "license": "MIT",
   "homepage": "https://github.com/aozame-io/dev-tools#readme",
@@ -53,6 +53,10 @@
       "types": "./dist/markdownText.d.ts",
       "default": "./dist/markdownText.js"
     },
+    "./film": {
+      "types": "./dist/film/index.d.ts",
+      "default": "./dist/film/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -79,7 +83,9 @@
     "LICENSE"
   ],
   "peerDependencies": {
+    "@playwright/test": ">=1.59",
     "@types/bun": ">=1.5",
+    "chibi-runtime": ">=0.6",
     "knip": ">=6",
     "lefthook": ">=2",
     "markdownlint": ">=0.41",
@@ -88,10 +94,17 @@
     "stylelint": ">=18",
     "stylelint-config-recess-order": ">=7",
     "stylelint-config-standard": ">=41",
+    "subset-font": ">=2",
     "syncpack": ">=15"
   },
   "peerDependenciesMeta": {
+    "@playwright/test": {
+      "optional": true
+    },
     "@types/bun": {
+      "optional": true
+    },
+    "chibi-runtime": {
       "optional": true
     },
     "knip": {
@@ -118,14 +131,21 @@
     "stylelint-config-standard": {
       "optional": true
     },
+    "subset-font": {
+      "optional": true
+    },
     "syncpack": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@fontsource-variable/noto-sans-jp": "6.0.1",
+    "@playwright/test": "1.66.1",
+    "chibi-runtime": "0.6.0",
     "markdownlint": "0.42.2",
     "postcss": "8.5.35",
     "stylelint": "18.2.0",
+    "subset-font": "2.10.0",
     "syncpack": "15.6.0"
   },
   "publishConfig": {

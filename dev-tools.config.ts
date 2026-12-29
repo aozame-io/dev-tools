@@ -11,7 +11,7 @@ export default {
         name: 'commands',
         why: 'コマンドは Bun だけで動かす。使う側に、使わない道具（stylelint など）を入れさせない',
         from: [`${TOOLS}/**`],
-        exceptFrom: [`${TOOLS}/{tokenRules,markdownLinks,markdownText}.ts`],
+        exceptFrom: [`${TOOLS}/{tokenRules,markdownLinks,markdownText}.ts`, `${TOOLS}/film/**`],
         files: [`${TOOLS}/**`],
         packages: ['node:*'],
       },
@@ -21,6 +21,20 @@ export default {
         from: [`${TOOLS}/{tokenRules,markdownLinks,markdownText}.ts`],
         files: [],
         packages: ['node:*', 'stylelint', 'postcss', 'markdownlint'],
+      },
+      {
+        name: 'film',
+        why: 'デモの動画の道具は、別の入口にする。検査だけ使う側に、録画や声の道具を入れさせない',
+        from: [`${TOOLS}/film/**`],
+        files: [`${TOOLS}/film/**`],
+        packages: ['node:*', '@playwright/test', 'chibi-runtime', 'subset-font'],
+      },
+      {
+        name: 'film-page',
+        why: 'ブラウザーに文字で渡して動かすので、ほかのファイルを読めない',
+        from: [`${TOOLS}/film/page/**`],
+        files: [],
+        packages: [],
       },
     ],
   },
@@ -36,7 +50,13 @@ export default {
   },
   coverage: {
     files: ['packages/dev-tools/src/**/*.ts'],
-    // 別のプロセスで動くので数えられない。tests/tools.test.ts が、固めたものを動かして確かめる
-    except: ['packages/dev-tools/src/cli.ts'],
+    except: [
+      // 別のプロセスで動くので数えられない。tests/tools.test.ts が、固めたものを動かして確かめる
+      'packages/dev-tools/src/cli.ts',
+      // ブラウザーの中で動くので数えられない。tests/film が、足した書体と矢印を画面で確かめる
+      'packages/dev-tools/src/film/page/*.ts',
+      // 道具を並べるだけで、型の宣言しか無い
+      'packages/dev-tools/src/film/subset-font.d.ts',
+    ],
   },
 } satisfies DevToolsConfig;

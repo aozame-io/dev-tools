@@ -34,6 +34,9 @@ jobs:
           # mise.toml の min_version と同じ版。上げるときは両方
           version: 2026.12.13
           cache: true
+      # デモの動画の道具（packages/dev-tools/src/film）の試験が使う。Chrome は初めから入っている
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - run: mise run secrets
       - run: mise run audit
       - run: mise run check

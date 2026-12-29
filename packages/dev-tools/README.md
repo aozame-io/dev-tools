@@ -1,11 +1,12 @@
 # @aozame/dev-tools
 
-What the repositories of [aozame-io](https://github.com/aozame-io) share for development, in two parts:
+What the repositories of [aozame-io](https://github.com/aozame-io) share for development, in three parts:
 
 - [Settings](#settings) for lint, format, types, CSS, Markdown, unused code, dependency versions, secrets, git hooks and
   Rust
 - [Checks and tools](#checks-and-tools) that find what those tools do not. The rules are here; the values (token names,
   layers, folders, limits) stay in your repository
+- [Demo videos](#demo-videos) recorded from a script, with captions, a voice and fonts that do not depend on the machine
 
 Install the tools that the settings are for yourself; they are optional peer dependencies, so a repository takes only
 the ones it uses. The settings need nothing else. The `dev-tools` commands need [Bun](https://bun.com) 1.5 or later, and
@@ -477,3 +478,89 @@ runs under `sudo`. For steps of CI that fetch from elsewhere.
 - `rust-toolchain.toml` is read by rustup only from your own folders, and each repository moves to a new Rust by itself
 - `mise.toml` installs Bun, and Bun installs this package, so its tool versions cannot come from here
 - `osv-scanner.toml` lists only what one repository ignores
+
+## Demo videos
+
+`@aozame/dev-tools/film` records a page while a script moves the mouse and speaks. The script, the look of the titles and
+captions, and the app you show stay in your repository. It runs in Bun only.
+
+It uses these, and none of them comes with the package:
+
+- `@playwright/test` 1.59 or later, and Chrome
+- `ffmpeg`, from the `PATH` or given as `startRecording(page, { ffmpeg })`. It writes H.264, because the AV1 that
+  Playwright writes by itself does not play in Safari on Macs before M3 and iPhones before 15 Pro
+- `chibi-runtime`, only for the voice, which is Japanese. The first run fetches about 10 MB of models (Apache-2.0) from
+  Hugging Face; the captions are not sent anywhere
+- `subset-font`, only for `embed`
+
+```ts
+import {
+  createHand,
+  createNarrator,
+  filmFonts,
+  loadVoice,
+  showPointer,
+  startRecording,
+} from '@aozame/dev-tools/film';
+import { chromium } from '@playwright/test';
+
+const voice = await loadVoice({ readings: [['Najimu', "ナジ'ム"]] });
+const fonts = await filmFonts([
+  {
+    css: import.meta.resolve('@fontsource-variable/noto-sans-jp/index.css'),
+    as: ['Noto Sans JP Variable', 'Hiragino Sans'],
+  },
+]);
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+await fonts.into(page); // before the page opens
+await showPointer(page);
+await page.goto('http://localhost:3000');
+await page.mouse.move(640, 360);
+
+const recording = await startRecording(page);
+const narrator = createNarrator({
+  page,
+  voice,
+  play: recording.play,
+  check: fonts.check,
+  show: (words) => page.locator('#caption').evaluate((el, text) => (el.textContent = text), words),
+});
+const hand = createHand(page, { start: { x: 640, y: 360 }, beat: narrator.beat });
+
+await narrator.say('ここを|押すと、開きます。');
+await hand.click(page.getByRole('button', { name: '開く' })); // pressed as the voice reaches the |
+await narrator.quiet();
+await recording.save('docs/images/ja/demo/about.mp4', { width: 1280, crf: 31 });
+await browser.close();
+```
+
+`|` marks where something happens, and is not shown or read. Either let the hand press at it, as above, or pass one
+action for each: `say('まず|入れて、|書きます。', install, write)`. A number of actions other than the number of `|` is
+an error. Without a voice, the caption stays for as long as it takes to read; the actions start in proportion to the
+text, and a hand moves after it.
+
+### Fonts
+
+On a machine without Japanese fonts, Chrome draws Japanese in a Chinese font and says nothing. `into` gives every page
+and frame the fonts you chose, under the names in `as`, so use the names that the page's CSS already has. `check` asks
+Chrome which font drew each text, and throws with the text and the font if one was not yours. It waits for fonts that
+are still loading.
+
+- Where two fonts have the same character, the later one in the list is used. For a Chinese page put the Chinese font
+  last
+- `latin: false` on a font leaves Latin letters and symbols to the page's own font
+- `weight` is needed where the page loads a font of the same name itself, with another range of weights; set it to the
+  page's (`'400 700'`). Chrome looks for characters in only one of the two
+- `system-ui`, `sans-serif` and `monospace` cannot be replaced. Give the elements that have no font one with `css`:
+  `filmFonts(fonts, { css: 'button { font-family: "Noto Sans JP Variable" }' })`
+- The fonts come from a server on `localhost`. Chrome refuses it to pages that are `data:` URLs or plain `http` elsewhere;
+  film a page on `localhost`, or use `embed`
+- `embed: text` puts the fonts into the page, with only the characters of `text`. Use it to film a page that is offline
+- `latin: ['Acme Sans']` as an option checks Latin letters only where the first name in `font-family` is one of these or
+  a web font of the page. Use it where some text is meant to be in `system-ui`
+- `skipFrame: (url) => url.startsWith('about:')` leaves frames out. Fonts cannot be added to a frame that runs no scripts
+
+`check` sees frames of other sites, shadow roots, form fields and `::before`. It does not see text in a `<canvas>`; look
+at that yourself. Emoji may come from the machine.
