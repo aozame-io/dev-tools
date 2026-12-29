@@ -35,8 +35,8 @@ jobs:
           version: 2026.12.13
           cache: true
       # デモの動画の道具（packages/dev-tools/src/film）の試験が使う。Chrome は初めから入っている
-      - name: ffmpeg
-        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
+      - name: ffmpeg と、画面の無いデスクトップ
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg xvfb openbox xdotool imagemagick xterm
       - run: mise run secrets
       - run: mise run audit
       - run: mise run check
