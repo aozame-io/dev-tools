@@ -1,17 +1,9 @@
 /** `dev-tools architecture`: 設定に書いた構成の決まりを、全部確かめる */
 import { scan } from '../glob';
 import { readGraph } from './graph';
-import {
-  browserProblems,
-  budgetProblems,
-  cycleProblems,
-  forbiddenProblems,
-  layerProblems,
-  matches,
-  onlyProblems,
-  placeProblems,
-  type Problem,
-} from './rules';
+import { browserProblems, forbiddenProblems, onlyProblems } from './imports';
+import { matches, type Problem } from './problems';
+import { budgetProblems, cycleProblems, layerProblems, placeProblems } from './rules';
 import type { Architecture } from './types';
 
 /** 決まりに合わない所と、見たファイルの数 */

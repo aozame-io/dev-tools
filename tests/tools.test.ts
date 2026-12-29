@@ -151,6 +151,18 @@ test('markdown-links', async () => {
   expect(out).not.toContain('b.mdx:1');
 });
 
+test('markdown-text', async () => {
+  await app.write(
+    '.markdownlint-cli2.jsonc',
+    '{ "customRules": ["@aozame/dev-tools/markdown-links", "@aozame/dev-tools/markdown-text"], "config": { "default": false, "bare-urls": true, "link-text": true } }',
+  );
+  await app.write('c.md', '[HERE の地図](a) と [here](b) と https://example.com/a。次\n');
+  const { code, out } = await app.run('bunx', '--bun', 'markdownlint-cli2', '--fix', 'c.md');
+  expect(code).toBe(1);
+  expect(out).toContain('Summary: 1 issue');
+  expect(await app.file('c.md').text()).toContain(' <https://example.com/a>。次');
+});
+
 test('型の宣言は、使う側の nodenext でも読める', async () => {
   await app.write(
     'tsconfig.json',
@@ -163,9 +175,10 @@ test('型の宣言は、使う側の nodenext でも読める', async () => {
     `import type { DevToolsConfig, Only } from '@aozame/dev-tools';
 import tokenRules from '@aozame/dev-tools/token-rules';
 import links from '@aozame/dev-tools/markdown-links';
+import text from '@aozame/dev-tools/markdown-text';
 const only: Only = { name: 'a', why: 'b', from: [], files: [] };
 export const config: DevToolsConfig = { architecture: { code: [], only: [only] } };
-export const used = [tokenRules, links];
+export const used = [tokenRules, links, text];
 `,
   );
   expect(await check('types.ts')).toMatchObject({ code: 0 });

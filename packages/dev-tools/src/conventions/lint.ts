@@ -1,7 +1,7 @@
 /** lint・整形・ループの禁止・git フック・自作のルールの試験 */
 import { basename } from 'node:path';
 
-import { matches } from '../architecture/rules';
+import { matches } from '../architecture/problems';
 import { scan } from '../glob';
 import {
   commands,

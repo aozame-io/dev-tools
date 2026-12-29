@@ -11,14 +11,14 @@ export default {
         name: 'commands',
         why: 'コマンドは Bun だけで動かす。使う側に、使わない道具（stylelint など）を入れさせない',
         from: [`${TOOLS}/**`],
-        exceptFrom: [`${TOOLS}/{tokenRules,markdownLinks}.ts`],
+        exceptFrom: [`${TOOLS}/{tokenRules,markdownLinks,markdownText}.ts`],
         files: [`${TOOLS}/**`],
         packages: ['node:*'],
       },
       {
         name: 'plugins',
         why: 'Stylelint と markdownlint は Node でも動く。Bun でしか動かないコマンドのファイルを読まない',
-        from: [`${TOOLS}/{tokenRules,markdownLinks}.ts`],
+        from: [`${TOOLS}/{tokenRules,markdownLinks,markdownText}.ts`],
         files: [],
         packages: ['node:*', 'stylelint', 'postcss', 'markdownlint'],
       },
@@ -28,7 +28,7 @@ export default {
     license: 'MIT',
     ruleTests: [
       {
-        files: [`${TOOLS}/{tokenRules,markdownLinks}.ts`],
+        files: [`${TOOLS}/{tokenRules,markdownLinks,markdownText}.ts`],
         tests: ['packages/dev-tools/tests/*.test.ts'],
       },
     ],

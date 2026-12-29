@@ -87,6 +87,32 @@ test('syncpack', async () => {
   expect(out).toContain('^6.0.0 → 6.0.0');
 });
 
+test('syncpack。README.md の書き方で、アプリの dependencies も直指定にできる', async () => {
+  const before = await app.file('package.json').text();
+  const lint = async (version: string): Promise<number> => {
+    await write(
+      'package.json',
+      `{ "name": "app", "version": "1.0.0", "type": "module", "dependencies": { "knip": "${version}" } }`,
+    );
+    const { code } = await run('bunx', '--bun', 'syncpack', 'lint');
+    return code;
+  };
+  await write('.syncpackrc.ts', "export { default } from '@aozame/dev-tools/syncpack';\n");
+  expect([await lint('^6.0.0'), await lint('6.0.0')]).toEqual([0, 1]);
+  await write(
+    '.syncpackrc.ts',
+    `import shared from '@aozame/dev-tools/syncpack';
+
+export default {
+  ...shared,
+  semverGroups: [{ dependencyTypes: ['prod'], range: '' }, ...shared.semverGroups],
+};
+`,
+  );
+  expect([await lint('^6.0.0'), await lint('6.0.0')]).toEqual([1, 0]);
+  await write('package.json', before);
+});
+
 test('gitleaks', async () => {
   await write('.gitleaks.toml', `[extend]\npath = "${IN_MODULES}/gitleaks.toml"\n`);
   const check = (): Promise<{ code: number; out: string }> =>

@@ -1,11 +1,14 @@
 /** CSS Modules のクラスの突き合わせ（src/cssModules.ts） */
 import { expect, test } from 'bun:test';
 
-import { classNames, cssModuleProblems, cssModules } from '../src/cssModules';
+import { applyExceptions, classNames, cssModuleProblems, cssModules } from '../src/cssModules';
 import { project } from './project';
 
 const problems = (css: string, code: Record<string, string>): string[] =>
-  cssModuleProblems(new Map([['src/a.module.css', css]]), new Map(Object.entries(code)));
+  applyExceptions(
+    cssModuleProblems(new Map([['src/a.module.css', css]]), new Map(Object.entries(code))),
+    [],
+  );
 
 test('クラスは、セレクターに書いてあるものだけ', () => {
   const css = `@import './x.module.css';
@@ -71,6 +74,26 @@ test('別名の指定子と、別の名前で出し直したものも追う', ()
   ).toEqual([]);
 });
 
+test('except: 理由のある所だけを外し、もう要らないものと理由の無いものは落とす', () => {
+  const file = 'src/a.module.css';
+  const found = ['tilte', 'rdp-day', 'rdp-nav'].map((name) => ({ file, name, message: name }));
+  const why = '名前は、日付を選ぶ部品が決める';
+  expect(applyExceptions(found, [{ file: 'src/*.css', name: 'rdp-*', why }])).toEqual([
+    `${file}: tilte`,
+  ]);
+  expect(applyExceptions(found, [{ file, why }])).toEqual([]);
+  expect(applyExceptions([], [{ file, why }])).toEqual([
+    `${file}: もう食い違っていない。cssModules.except から消す`,
+  ]);
+  expect(
+    applyExceptions(found, [
+      { file, why },
+      { file, name: 'gone', why },
+    ]),
+  ).toEqual([`${file} の gone: もう食い違っていない。cssModules.except から消す`]);
+  expect(() => applyExceptions(found, [{ file, why: ' ' }])).toThrow('理由');
+});
+
 test('終了コードを返す。CSS が 1 つも無ければ、通さずに止める', async () => {
   const root = await project({
     'src/a.module.css': '.a { top: 0 }',
@@ -79,6 +102,9 @@ test('終了コードを返す。CSS が 1 つも無ければ、通さずに止�
   });
   const code = ['src/**/*.ts'];
   expect(await cssModules(root, { styles: ['src/a.module.css'], code })).toBe(0);
-  expect(await cssModules(root, { styles: ['src/*.module.css'], code })).toBe(1);
+  const styles = ['src/*.module.css'];
+  expect(await cssModules(root, { styles, code })).toBe(1);
+  const except = [{ file: 'src/b.module.css', name: 'b', why: '外のページが読む' }];
+  expect(await cssModules(root, { styles, code, except })).toBe(0);
   await expect(cssModules(root, { styles: ['lib/**'], code })).rejects.toThrow('cssModules.styles');
 });

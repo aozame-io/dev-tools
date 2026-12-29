@@ -57,6 +57,21 @@ test('試験がどれも読まないファイルは落ち、型だけのファ�
   expect(summary).toEndWith('**Not loaded by any test (counted as 0%):**\n\n- src/forgotten.ts');
 });
 
+test('コードの隣に置いた試験のファイルは、報告に載っていてもいなくても数えない', async () => {
+  const code = 'export const b = 1;';
+  const root = await tested(
+    { 'src/a.ts': [1, 1, 1, 1], 'src/a.test.ts': [100, 1, 10, 1] },
+    { 'src/b.spec.tsx': code, 'src/c_test.js': code },
+  );
+  const { ok, summary } = await coverageReport(root, { files: FILES });
+  expect(ok).toBe(true);
+  expect(summary).toContain('### Coverage (1 files)');
+  // 名前が似ているだけのファイルは数える
+  await Bun.write(join(root, 'src/latest.ts'), code);
+  const similar = await coverageReport(root, { files: FILES });
+  expect(similar.summary).toEndWith('- src/latest.ts');
+});
+
 test('報告が無いときと、glob に何も合わないときは、通さずに止める', async () => {
   const root = await tested({ 'src/a.ts': [1, 1, 1, 1] });
   await expect(coverageReport(root, { files: ['lib/**'] })).rejects.toThrow('coverage.files');

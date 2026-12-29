@@ -114,6 +114,8 @@ import config from '@aozame/dev-tools/markdownlint';
 export default { globs: ['**/*.md'], gitignore: true, config };
 ```
 
+For pages in Japanese or Chinese, add [`markdown-text`](#markdown-text).
+
 ### knip
 
 `knip.ts`. All that is shared is that `bun lint` is not a missing command. Leave it out if your `package.json` has a
@@ -132,6 +134,23 @@ export default { ...shared, entry: ['src/index.ts'] };
 
 ```ts
 export { default } from '@aozame/dev-tools/syncpack';
+```
+
+`dependencies` are written with `^`, so that whoever installs your package does not get a second copy of what they
+already have. Nobody installs an app, so its versions can be exact too. Put a group in front, as the first that matches
+wins:
+
+```ts
+import shared from '@aozame/dev-tools/syncpack';
+
+export default {
+  ...shared,
+  semverGroups: [
+    // Among packages that are published, name the app: packages: ['my-app']
+    { label: 'Nobody installs the app', dependencyTypes: ['prod'], range: '' },
+    ...shared.semverGroups,
+  ],
+};
 ```
 
 ### gitleaks
@@ -193,6 +212,7 @@ the file has changed, and lints in the `rustflags` of a cargo config are dropped
 | [`dev-tools rust`](#rust)                             | format, clippy and tests of all Rust code; does nothing without Rust              |
 | [`@aozame/dev-tools/token-rules`](#token-rules)       | raw values where a design token belongs, unknown tokens, left and right           |
 | [`@aozame/dev-tools/markdown-links`](#markdown-links) | relative links to files and headings that are not there                           |
+| [`@aozame/dev-tools/markdown-text`](#markdown-text)   | bare URLs and vague link texts, also in Japanese and Chinese                      |
 | [`dev-tools move`](#move)                             | (a tool) moves files and rewrites what points at them                             |
 | [`dev-tools retry`](#retry)                           | (a tool) runs a command with a time limit, and again when it fails                |
 
@@ -221,7 +241,7 @@ architecture: {
   // Nothing that these files reach may use node:*, bun or Bun.*
   browser: { roots: ['src/client/**'] },
   cycles: true,
-  // A direction that is not allowed. exceptFrom, exceptTo, fromServer and allowSpec make it narrower
+  // A direction that is not allowed. exceptFrom, exceptTo, exceptPackages, fromServer and allowSpec make it narrower
   forbidden: [
     {
       name: 'core-addons',
@@ -229,6 +249,15 @@ architecture: {
       from: ['src/core/**'],
       to: ['src/addons/**'],
       exceptTo: ['src/addons/*/shared.ts'],
+    },
+    {
+      name: 'screens-database',
+      why: 'A screen asks the server. The database stays out of its bundle',
+      from: ['src/screens/**'],
+      to: ['src/database/**'],
+      packages: ['hono'], // with all its entries
+      exceptPackages: ['hono/client'], // but not this one
+      indirect: true, // not through other files either
     },
   ],
   // The other way round: nothing but these files and packages. Type imports count too, unless types: false
@@ -238,7 +267,7 @@ architecture: {
       why: 'It is used outside of this app, so it knows nothing of the rest',
       from: ['src/parser/**'],
       files: ['src/parser/**'],
-      packages: ['node:*'],
+      packages: ['node:*'], // exceptPackages takes entries out here too
     },
   ],
   // A folder of src/ imports only the folders before it
@@ -248,6 +277,10 @@ architecture: {
   places: [{ files: ['tests/*.test.ts'], why: 'Put it into the folder of its topic' }],
 },
 ```
+
+A glob in `from` or `roots` that no file matches is an error, as a misspelled one would switch its rule off. One in `to`
+is not: it may keep a folder from coming back. `indirect` follows the files of `code` only, so a file left out there ends
+the search.
 
 Every rule takes `known`, a list of what breaks it today (`over` for `folders`). Write the first run into it, and the
 rule stops anything new from the first day. An entry that is no longer broken is an error, so the list only gets shorter.
@@ -292,7 +325,8 @@ An exception needs a reason, and is an error once nothing breaks the rule there.
 ### coverage
 
 `bun test --coverage` counts only the files that a test loads. This lists all of yours, and fails when one is missing
-from `coverage/lcov.info` or below the minimum. Set `coverageReporter = ["text", "lcov"]` in `bunfig.toml`.
+from `coverage/lcov.info` or below the minimum. The tests themselves (`*.test.ts`, `*_spec.js` and the like) are not
+counted. Set `coverageReporter = ["text", "lcov"]` in `bunfig.toml`.
 
 ```ts
 coverage: {
@@ -305,10 +339,16 @@ coverage: {
 ### css-modules
 
 ```ts
-cssModules: { styles: ['src/**/*.module.css'], code: ['src/**/*.{ts,tsx}'] },
+cssModules: {
+  styles: ['src/**/*.module.css'],
+  code: ['src/**/*.{ts,tsx}'],
+  // file and name are globs. Without name, the whole file is left out
+  except: [{ file: 'src/calendar.module.css', name: 'rdp-*', why: 'The date picker names them' }],
+},
 ```
 
 It sees `s['name']`, `s.name` and the start of ``s[`is-${tone}`]``. A class read in any other way counts as unused.
+An exception needs a reason, and is an error once nothing differs there.
 
 ### rust
 
@@ -370,6 +410,29 @@ an address and not a folder.
   "config": { "relative-links": { "folder_urls_in": [".mdx"] } }
 }
 ```
+
+### markdown-text
+
+Two rules in place of two of markdownlint's own, which misread text in Japanese and Chinese. Add them and turn the
+others off:
+
+```js
+import shared from '@aozame/dev-tools/markdownlint';
+
+export default {
+  globs: ['**/*.md'],
+  gitignore: true,
+  customRules: ['@aozame/dev-tools/markdown-text'],
+  config: { ...shared, 'no-bare-urls': false, 'descriptive-link-text': false },
+};
+```
+
+| Rule        | In place of                     | What differs                                                                                                                                                                                      |
+| ----------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bare-urls` | `no-bare-urls` (MD034)          | `--fix` ends the URL at a full-width mark: `<https://example.com/a>。`, not `<https://example.com/a。>`. Where a letter follows (`https://example.com/aを`), it reports and leaves the fix to you |
+| `link-text` | `descriptive-link-text` (MD059) | `[HERE の地図](…)` is not read as “here”. `prohibited_texts` takes words such as `こちら`                                                                                                         |
+
+With `customRules` for [links](#markdown-links) too, list both.
 
 ### move
 

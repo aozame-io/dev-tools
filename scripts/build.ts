@@ -2,14 +2,17 @@
  * packages/dev-tools の dist/ を作る（`mise run build`）。npm に出すのは JS と型の宣言。
  *
  * TypeScript のまま配ると、使う側の型の検査がソースを「使う側の tsconfig」で検査する（skipLibCheck が飛ばすのは .d.ts だけ）。
- * Stylelint と markdownlint は Node でも動くので、その 2 つの入口は Node 向けに書き出す。
+ * Stylelint と markdownlint は Node でも動くので、その入口は Node 向けに書き出す。
  */
 import { chmod, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 const PACKAGE = resolve(import.meta.dir, '../packages/dev-tools');
 const DIST = join(PACKAGE, 'dist');
-const ENTRIES = { bun: ['cli', 'index'], node: ['tokenRules', 'markdownLinks'] } as const;
+const ENTRIES = {
+  bun: ['cli', 'index'],
+  node: ['tokenRules', 'markdownLinks', 'markdownText'],
+} as const;
 
 await rm(DIST, { recursive: true, force: true });
 await Promise.all(
