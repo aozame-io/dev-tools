@@ -31,6 +31,7 @@ export default {
         files: [`${TOOLS}/{tokenRules,markdownLinks,markdownText}.ts`],
         tests: ['packages/dev-tools/tests/*.test.ts'],
       },
+      { files: ['packages/dev-tools/jsxRules.js'], tests: ['tests/oxlint.test.ts'] },
     ],
   },
   coverage: {

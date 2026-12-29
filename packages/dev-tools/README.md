@@ -59,6 +59,24 @@ The two rules behind the ban on loops are
 `no-restricted-syntax` and `bun/no-restricted-text`; setting either in your repository replaces the shared options
 instead of adding to them.
 
+In JSX, HTML given as a string (`innerHTML`, `srcDoc`), handlers written as a string, and elements and attributes that
+HTML no longer has are errors. These are rules of our own with the prefix `jsx-safety/`, so adding a selector to
+`no-restricted-syntax` does not remove them, and each can be turned off by its name.
+
+With Preact or `hono/jsx`, turn on one more. Their `onChange` on a text field runs only when the field is left; React's
+runs on every key, so it is off here:
+
+```json
+{
+  "overrides": [
+    { "files": ["src/**/*.tsx"], "rules": { "jsx-safety/text-field-on-input": "error" } }
+  ]
+}
+```
+
+Components of yours that are text fields are added by name:
+`["error", { "components": ["TextField"] }]`.
+
 Relative imports are written without an extension, because Bun resolves them. Code that Node runs as it is needs the
 extension; turn that rule off for its folder only:
 

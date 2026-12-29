@@ -158,3 +158,83 @@ describe('oxlint。ループの文は、理由を書いたときだけ通す', (
     expect(await lint(`${comment}\nf(1);`)).toEqual([]);
   });
 });
+
+describe('oxlint。JSX の決まり（jsxRules.js）', () => {
+  const BASE = `"extends": ["./${IN_MODULES}/oxlint.json"]`;
+  /** 止めた `jsx-safety` のルールの名前を返す（ほかの決まりの指摘は見ない） */
+  const lint = async (code: string): Promise<string[]> => {
+    await write('jsx/a.tsx', `var shared = 1;\nexport const a = ${code};\n`);
+    const { out } = await run('bun', 'lint', '--no-script', 'jsx');
+    // 設定を読めなかったときも「指摘なし」に見えるので、共有の設定だけが止める var で確かめる
+    expect(out).toContain('eslint(no-var)');
+    return [...out.matchAll(/jsx-safety\((?<rule>[\w-]+)\)/gu)].map(
+      ({ groups }) => groups?.['rule'] ?? '',
+    );
+  };
+
+  describe('共通で入れるもの', () => {
+    beforeAll(() => write('.oxlintrc.json', `{ ${BASE} }`));
+
+    test.each([
+      ['no-html-string', '<div innerHTML={x} />'],
+      ['no-html-string', '<iframe title="x" sandbox="" srcDoc={x} />'],
+      ['no-html-string', '<div {...{ dangerouslySetInnerHTML: x }} />'],
+      ['no-html-string', "<div {...{ 'innerHTML': x }} />"],
+      ['no-string-handler', '<div onLoad="go()" />'],
+      ['no-string-handler', "<div onLoad={'go()'} />"],
+      ['no-string-handler', '<div onLoad={`go()`} />'],
+      ['no-obsolete-attribute', '<td align="center">x</td>'],
+      ['no-obsolete-element', '<center>x</center>'],
+    ])('%s は止める: %s', async (rule, code) => {
+      expect(await lint(code)).toEqual([rule]);
+    });
+
+    test.each([
+      ['関数のハンドラー', '<button type="button" onClick={go}>x</button>'],
+      ['空にしたハンドラー', '<button type="button" onClick={null}>x</button>'],
+      ['on で始まる、部品の文字の props', '<Stack only="x" onLabel="x">x</Stack>'],
+      ['独自の要素の align', '<my-stack align="center">x</my-stack>'],
+      ['部品の align', '<Stack align="center">x</Stack>'],
+      ['React の文字の欄', '<input type="text" onChange={go} />'],
+      ['値をそのまま広げる', '<div {...props} />'],
+    ])('止めない: %s', async (_, code) => {
+      expect(await lint(code)).toEqual([]);
+    });
+  });
+
+  test('使う側が no-restricted-syntax に足しても、消えない', async () => {
+    await write(
+      '.oxlintrc.json',
+      `{ ${BASE}, "rules": { "no-restricted-syntax": ["error", { "selector": "DebuggerStatement" }] } }`,
+    );
+    expect(await lint('<div innerHTML={x} />')).toEqual(['no-html-string']);
+  });
+
+  test('使う側が自前の jsPlugins を足しても、消えない', async () => {
+    await write('own.js', "export default { meta: { name: 'own' }, rules: {} };\n");
+    await write('.oxlintrc.json', `{ ${BASE}, "jsPlugins": ["./own.js"] }`);
+    expect(await lint('<div innerHTML={x} />')).toEqual(['no-html-string']);
+  });
+
+  // README.md に書いた形
+  test('text-field-on-input は、使う側の overrides で入れる', async () => {
+    await write(
+      '.oxlintrc.json',
+      `{ ${BASE}, "overrides": [{ "files": ["jsx/**/*.tsx"], "rules": { "jsx-safety/text-field-on-input": "error" } }] }`,
+    );
+    expect(await lint('<input type="text" onChange={go} />')).toEqual(['text-field-on-input']);
+    expect(await lint('<textarea onChange={go} />')).toEqual(['text-field-on-input']);
+    expect(await lint('<input type="checkbox" onChange={go} />')).toEqual([]);
+    expect(await lint('<input type="text" onInput={go} />')).toEqual([]);
+    expect(await lint('<TextField onChange={go} />')).toEqual([]);
+  });
+
+  test('text-field-on-input は、文字の欄の部品の名前を足せる', async () => {
+    await write(
+      '.oxlintrc.json',
+      `{ ${BASE}, "rules": { "jsx-safety/text-field-on-input": ["error", { "components": ["TextField"] }] } }`,
+    );
+    expect(await lint('<TextField onChange={go} />')).toEqual(['text-field-on-input']);
+    expect(await lint('<input onChange={go} />')).toEqual(['text-field-on-input']);
+  });
+});
