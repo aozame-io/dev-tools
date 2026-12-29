@@ -9,8 +9,8 @@ import { join, resolve } from 'node:path';
 import { notoSansJp, writeFontSettings, type DesktopFont } from './desktopFonts';
 import { lookFiles } from './desktopLook';
 import { checkMachine } from './desktopMachine';
+import { slide, typing, type Place } from './desktopMoves';
 
-type Place = { x: number; y: number };
 type Size = { width: number; height: number };
 
 export type DesktopOptions = {
@@ -79,43 +79,26 @@ function until<T>(
   return again();
 }
 
-/** `from` から `to` まで、出だしと止まり際をゆっくりにして動かす xdotool の引数 */
-function slide(from: Place, to: Place): string[] {
-  const steps = 24;
-  return Array.from({ length: steps }, (_, index) => {
-    const part = (index + 1) / steps;
-    const eased = part * part * (3 - 2 * part);
-    const at = (start: number, end: number): string =>
-      String(Math.round(start + (end - start) * eased));
-    return ['mousemove', at(from.x, to.x), at(from.y, to.y), 'sleep', '0.016'];
-  }).flat();
-}
-
-/** 日本語の字は、打つたびにキーへ割り当て直す。すぐに次へ移るか終わると、字が落ちる */
-const typing = (text: string): string[] =>
-  Array.from(new Intl.Segmenter().segment(text), ({ segment }) => [
-    'type',
-    '--args',
-    '1',
-    segment,
-    'sleep',
-    '0.12',
-  ]).flat();
-
+/** 頼んでも 3 秒のうちに終わらなければ、無理に止める */
 async function stop(one: Bun.Subprocess): Promise<void> {
   one.kill();
+  const force = setTimeout(() => {
+    one.kill('SIGKILL');
+  }, 3000);
   await one.exited;
+  clearTimeout(force);
 }
 
 /** 空いている番号は、X サーバーが選んで 1 つ目の出力に書く */
-async function startServer({ width, height }: Size) {
-  const server = Bun.spawn(
-    ['Xvfb', '-displayfd', '1', '-screen', '0', `${String(width)}x${String(height)}x24`],
-    { stdio: ['ignore', 'pipe', 'ignore'] },
-  );
+const startServer = ({ width, height }: Size) =>
+  Bun.spawn(['Xvfb', '-displayfd', '1', '-screen', '0', `${String(width)}x${String(height)}x24`], {
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+
+async function displayOf(server: ReturnType<typeof startServer>): Promise<string> {
   const { value } = await server.stdout.getReader().read();
   if (value === undefined) throw new Error('Xvfb が開かない');
-  return { server, display: `:${new TextDecoder().decode(value).trim()}` };
+  return `:${new TextDecoder().decode(value).trim()}`;
 }
 
 export async function openDesktop({
@@ -136,28 +119,51 @@ export async function openDesktop({
   // 名前は、保存ダイアログに出る
   const home = join(work, 'home');
   const folder = join(home, 'Documents');
-  await mkdir(folder, { recursive: true });
-  await Promise.all(
-    Object.entries(lookFiles(size, themerc)).map(([name, text]) =>
-      Bun.write(join(home, name), text),
-    ),
-  );
-  const { server, display } = await startServer(size);
+  const started: { name: string; process: Bun.Subprocess }[] = [];
+  let server: ReturnType<typeof startServer> | undefined;
+  const close = async (): Promise<void> => {
+    // X サーバーを先に止めると、アプリが騒ぐ
+    await Promise.all(started.map(({ process: one }) => stop(one)));
+    if (server !== undefined) await stop(server);
+    await rm(work, { recursive: true, force: true });
+  };
+  const prepare = async (): Promise<{ display: string; fonts: string }> => {
+    await mkdir(folder, { recursive: true });
+    const looks = Object.entries(lookFiles(size, themerc));
+    await Promise.all(looks.map(([name, text]) => Bun.write(join(home, name), text)));
+    const fonts = await writeFontSettings(work, shown);
+    server = startServer(size);
+    return { display: await displayOf(server), fonts };
+  };
+  const orClose = async <T>(step: () => Promise<T>): Promise<T> => {
+    try {
+      return await step();
+    } catch (error) {
+      await close();
+      throw error;
+    }
+  };
+  const { display, fonts } = await orClose(prepare);
   const env = {
     ...process.env,
     HOME: home,
     XDG_DATA_HOME: home,
     XDG_CONFIG_HOME: join(home, 'config'),
     LC_ALL: locale,
-    FONTCONFIG_FILE: await writeFontSettings(work, shown),
+    FONTCONFIG_FILE: fonts,
     GDK_DPI_SCALE: String(scale),
     XCURSOR_SIZE: '32',
     // ほかのパソコンでためた描画のコードが合わず、落ちることがある
     MESA_SHADER_CACHE_DISABLE: 'true',
+    // いま使っている画面（Wayland）や、そこで開いているアプリのほうに、窓を出させない
+    WAYLAND_DISPLAY: undefined,
+    DBUS_SESSION_BUS_ADDRESS: undefined,
+    XDG_SESSION_TYPE: 'x11',
+    GDK_BACKEND: 'x11',
+    QT_QPA_PLATFORM: 'xcb',
     ...given,
     DISPLAY: display,
   };
-  const started: { name: string; process: Bun.Subprocess }[] = [];
   const start = (...command: string[]): void => {
     started.push({
       name: command.join(' '),
@@ -168,14 +174,9 @@ export async function openDesktop({
   const run = async (...command: string[]): Promise<void> => {
     await Bun.$`${command}`.cwd(folder).env(env).quiet();
   };
-  const close = async (): Promise<void> => {
-    // X サーバーを先に止めると、アプリが騒ぐ
-    await Promise.all(started.map(({ process: one }) => stop(one)));
-    await stop(server);
-    await rm(work, { recursive: true, force: true });
-  };
+  let mouse: Place = { x: width - 60, y: height - 50 };
 
-  try {
+  await orClose(async () => {
     start('openbox', '--config-file', join(home, 'openbox.xml'));
     await until(
       patience,
@@ -194,18 +195,21 @@ export async function openDesktop({
       'root',
       `gradient:${background.join('-')}`,
     );
-  } catch (error) {
-    await close();
-    throw error;
-  }
+    await run('xdotool', 'mousemove', String(mouse.x), String(mouse.y));
+  });
 
   const windowNow = async (title: string): Promise<string | undefined> => {
     const pattern = `^${title.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}$`;
     const { stdout } = await ask('xdotool', 'search', '--onlyvisible', '--name', pattern);
     return stdout.toString().trim().split('\n').findLast(Boolean);
   };
-  let mouse: Place = { x: width - 60, y: height - 50 };
-  await run('xdotool', 'mousemove', String(mouse.x), String(mouse.y));
+
+  const geometry = async (window: string): Promise<Place & Size> => {
+    const said = await Bun.$`xdotool getwindowgeometry --shell ${window}`.env(env).text();
+    const read = (name: string): number =>
+      Number(new RegExp(`^${name}=(?<value>-?\\d+)$`, 'mu').exec(said)?.groups?.['value']);
+    return { x: read('X'), y: read('Y'), width: read('WIDTH'), height: read('HEIGHT') };
+  };
 
   return {
     folder,
@@ -228,24 +232,22 @@ export async function openDesktop({
         () => `「${title}」の窓が閉じない`,
       );
     },
-    place: (window, at, inner) =>
-      run(
-        'xdotool',
-        'windowsize',
-        '--sync',
-        window,
-        String(inner.width),
-        String(inner.height),
-        'windowmove',
-        window,
-        String(at.x),
-        String(at.y),
-      ),
+    async place(window, at, { width: wide, height: high }) {
+      await run('xdotool', 'windowsize', window, String(wide), String(high));
+      await run('xdotool', 'windowmove', window, String(at.x), String(at.y));
+      // xdotool の `--sync` は、大きさが変わらないと（もうその大きさ、アプリが断った）終わらない
+      const end = Date.now() + 1000;
+      const settle = async (): Promise<void> => {
+        const now = await geometry(window);
+        if ((now.width === wide && now.height === high) || Date.now() > end) return;
+        await Bun.sleep(30);
+        await settle();
+      };
+      await settle();
+    },
     async placeOf(window) {
-      const said = await Bun.$`xdotool getwindowgeometry --shell ${window}`.env(env).text();
-      const read = (name: string): number =>
-        Number(new RegExp(`^${name}=(?<value>-?\\d+)$`, 'mu').exec(said)?.groups?.['value']);
-      return { x: read('X'), y: read('Y') };
+      const { x, y } = await geometry(window);
+      return { x, y };
     },
     async moveTo(to) {
       const from = mouse;
@@ -253,7 +255,11 @@ export async function openDesktop({
       await run('xdotool', ...slide(from, to));
     },
     click: () => run('xdotool', 'click', '1'),
-    key: (keys) => run('xdotool', 'key', keys),
+    async key(keys) {
+      // 知らないキーは、飛ばして 0 で終わる
+      const { stderr } = await Bun.$`xdotool key ${keys}`.env(env).quiet();
+      if (stderr.includes('No such key')) throw new Error(`${keys} というキーは無い`);
+    },
     async type(text) {
       if (text !== '') await run('xdotool', ...typing(text));
     },

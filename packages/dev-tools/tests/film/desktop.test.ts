@@ -1,6 +1,6 @@
 /** 本物の X サーバーで、窓を開き、マウスとキーで動かし、ページに流して撮る。Linux だけ。 */
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,6 +58,8 @@ test.if(onLinux)(
     expect(x).toBeLessThan(110);
     expect(y).toBeGreaterThan(50);
     expect(y).toBeLessThan(100);
+    // もうその大きさでも、終わる
+    await desktop.place(window, { x: 100, y: 50 }, { width: 400, height: 200 });
     await desktop.moveTo({ x: 300, y: 200 });
     await desktop.click();
     await desktop.type('');
@@ -101,6 +103,40 @@ test.if(onLinux)(
   },
   30_000,
 );
+
+test.if(onLinux)('知らないキーは落とす', async () => {
+  await expect(desktop.key('Nope')).rejects.toThrow('Nope というキーは無い');
+});
+
+test.if(onLinux)(
+  'いま使っている画面には出さない。終わらないアプリも止めて、片づける',
+  async () => {
+    process.env['WAYLAND_DISPLAY'] = 'wayland-9';
+    const other = await openDesktop({ size: { width: 320, height: 200 }, font });
+    delete process.env['WAYLAND_DISPLAY'];
+    other.start(
+      'sh',
+      '-c',
+      `trap '' TERM; echo "[$WAYLAND_DISPLAY] $GDK_BACKEND" > env.txt; while :; do sleep 0.1; done`,
+    );
+    await Bun.sleep(500);
+    expect(await Bun.file(join(other.folder, 'env.txt')).text()).toBe('[] x11\n');
+    await other.close();
+    expect(await readdir(join(other.folder, '..')).catch(() => 'なし')).toBe('なし');
+  },
+  30_000,
+);
+
+test.if(onLinux)('開けなければ、X サーバーも置いたファイルも残さない', async () => {
+  const left = async (): Promise<string[]> => {
+    const names = await readdir(tmpdir());
+    return names.filter((name) => name.startsWith('dev-tools-desktop-'));
+  };
+  const before = await left();
+  const files = [join(folder, 'none.ttf')];
+  await expect(openDesktop({ font: { family: 'None', files } })).rejects.toThrow('none.ttf');
+  expect(await left()).toEqual(before);
+});
 
 test.if(onLinux)('道具か言語が無ければ、開く前に止める', async () => {
   await expect(openDesktop({ locale: 'xx_XX.UTF-8', font })).rejects.toThrow('xx_XX.UTF-8 が');
