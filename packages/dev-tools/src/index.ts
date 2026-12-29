@@ -11,6 +11,6 @@ export type {
 export type { DevToolsConfig } from './config';
 export type { ConventionRule, Conventions } from './conventions/types';
 export type { Coverage } from './coverage';
-export type { CssModules } from './cssModules';
+export type { CssException, CssModules } from './cssModules';
 export type { Move } from './move/move';
 export type { Rust } from './rust';

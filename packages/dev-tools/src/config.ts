@@ -41,7 +41,7 @@ const KEYS: Record<keyof DevToolsConfig, readonly string[]> = {
   ],
   conventions: ['license', 'except', 'ruleTests'],
   coverage: ['files', 'except', 'min', 'report'],
-  cssModules: ['styles', 'code'],
+  cssModules: ['styles', 'code', 'except'],
   move: ['aliases', 'except'],
   rust: ['lints', 'needs'],
 };

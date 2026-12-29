@@ -1,6 +1,6 @@
 {
   "name": "@aozame/dev-tools",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "The settings, checks and tools shared by the repositories of aozame-io: for oxlint, oxfmt, Bun, TypeScript, Stylelint, markdownlint, knip, syncpack, gitleaks, lefthook, rustfmt and clippy, and for conventions, architecture, design tokens, links, CSS Modules, coverage, Rust and moving files.",
   "type": "module",
   "license": "MIT",
@@ -48,6 +48,10 @@
     "./markdown-links": {
       "types": "./dist/markdownLinks.d.ts",
       "default": "./dist/markdownLinks.js"
+    },
+    "./markdown-text": {
+      "types": "./dist/markdownText.d.ts",
+      "default": "./dist/markdownText.js"
     },
     "./package.json": "./package.json"
   },

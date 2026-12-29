@@ -14,6 +14,24 @@ export type CssModules = {
   styles: string[];
   /** クラスを読むコード */
   code: string[];
+  /** 食い違っていてよい所。もう食い違っていないものが残っていると落ちる */
+  except?: CssException[];
+};
+
+export type CssException = {
+  /** CSS のファイル。根からの glob */
+  file: string;
+  /** クラスの名前（glob。`.` は付けない）。書かなければ、そのファイルの全部 */
+  name?: string;
+  /** 外す理由。空では通らない */
+  why: string;
+};
+
+export type CssProblem = {
+  file: string;
+  /** クラスの名前 */
+  name: string;
+  message: string;
 };
 
 const CLASS = /\.(?<name>-?[a-z_][\w-]*)/giu;
@@ -56,11 +74,11 @@ function usesOf(name: string, text: string): Uses {
   };
 }
 
-/** 食い違いの一覧。どちらも、ファイルの場所 → 中身 */
+/** 食い違いの一覧。`styles` も `code` も、ファイルの場所 → 中身 */
 export function cssModuleProblems(
   styles: ReadonlyMap<string, string>,
   code: ReadonlyMap<string, string>,
-): string[] {
+): CssProblem[] {
   const everything = [...code.values()].join('\n');
   const imports = [...code].flatMap(([from, text]) =>
     Array.from(text.matchAll(IMPORT), ({ groups }) => ({
@@ -80,12 +98,36 @@ export function cssModuleProblems(
     const defined = classNames(css);
     const missing = [...names]
       .filter((name) => !defined.has(name))
-      .map((name) => `${file}: コードが読む .${name} が無い`);
+      .map((name) => ({ file, name, message: `コードが読む .${name} が無い` }));
     const unread = [...defined]
       .filter((name) => !names.has(name) && !heads.some((head) => name.startsWith(head)))
-      .map((name) => `${file}: .${name} をどこも読んでいない`);
+      .map((name) => ({ file, name, message: `.${name} をどこも読んでいない` }));
     return [missing, unread].flat();
   });
+}
+
+const covers = ({ file, name }: CssException, problem: CssProblem): boolean =>
+  new Bun.Glob(file).match(problem.file) &&
+  (name === undefined || new Bun.Glob(name).match(problem.name));
+
+/** 外す所を引いた残りを、知らせる文にする。理由の無いものと、もう要らないものは落とす */
+export function applyExceptions(
+  problems: readonly CssProblem[],
+  except: readonly CssException[],
+): string[] {
+  const label = ({ file, name }: CssException): string =>
+    name === undefined ? file : `${file} の ${name}`;
+  const wrong = except.find(({ why }) => why.trim() === '');
+  if (wrong !== undefined)
+    throw new Error(`cssModules.except の ${label(wrong)} に理由（why）が無い`);
+  return [
+    ...problems
+      .filter((problem) => !except.some((one) => covers(one, problem)))
+      .map(({ file, message }) => `${file}: ${message}`),
+    ...except
+      .filter((one) => !problems.some((problem) => covers(one, problem)))
+      .map((one) => `${label(one)}: もう食い違っていない。cssModules.except から消す`),
+  ];
 }
 
 async function read(root: string, patterns: readonly string[]): Promise<Map<string, string>> {
@@ -98,7 +140,7 @@ async function read(root: string, patterns: readonly string[]): Promise<Map<stri
 export async function cssModules(root: string, config: CssModules): Promise<number> {
   const [styles, code] = await Promise.all([read(root, config.styles), read(root, config.code)]);
   if (styles.size === 0) throw new Error(`cssModules.styles に合うファイルが無い（${root}）`);
-  const problems = cssModuleProblems(styles, code);
+  const problems = applyExceptions(cssModuleProblems(styles, code), config.except ?? []);
   problems.forEach((problem) => {
     console.error(`✗ ${problem}`);
   });

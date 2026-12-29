@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { scan } from './glob';
 
 export type Coverage = {
-  /** 数えるはずのファイル */
+  /** 数えるはずのファイル。試験のファイル（`*.test.ts` など、`bun test` が動かすもの）は、入っていても数えない */
   files: string[];
   /** 数えないファイル。`bun test` では数えられない理由を、横に書く */
   except?: string[];
@@ -53,6 +53,9 @@ function parseLcov(text: string): Map<string, FileStats> {
   );
 }
 
+/** `bun test` が試験として動かすファイル。試すコードではないので、`files` の glob に入っていても数えない */
+const TEST_FILE = /[._](?:test|spec)\.[cm]?[jt]sx?$/u;
+
 /** True when the file compiles to nothing (only types and type imports). */
 async function typeOnly(path: string, code: string): Promise<boolean> {
   const loader = path.endsWith('.tsx') ? 'tsx' : path.endsWith('.js') ? 'js' : 'ts';
@@ -65,7 +68,7 @@ async function sourceFiles(root: string, config: Coverage): Promise<string[]> {
   const except = (config.except ?? []).map((pattern) => new Bun.Glob(pattern));
   const paths = found
     // *.d.ts は型だけで、実行時に読むものが無い
-    .filter((path) => !path.endsWith('.d.ts'))
+    .filter((path) => !path.endsWith('.d.ts') && !TEST_FILE.test(path))
     .filter((path) => !except.some((glob) => glob.match(path)));
   const runtime = await Promise.all(
     paths.map(async (path) =>

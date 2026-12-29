@@ -10,7 +10,7 @@ export type Browser = {
   known?: string[];
 };
 
-/** import を禁じる向き。`from` のファイルは `to` のファイルを import しない */
+/** import を禁じる向き。`from` のファイルは、`to` のファイルと `packages` のパッケージを import しない。どちらかは書く */
 export type Forbidden = {
   /** 知らせるときに出す、決まりの名前 */
   name: string;
@@ -19,14 +19,20 @@ export type Forbidden = {
   from: string[];
   /** `from` から外すファイル */
   exceptFrom?: string[];
-  to: string[];
+  to?: string[];
   /** `to` から外すファイル（ここからなら読んでよい、という入口） */
   exceptTo?: string[];
+  /** import を禁じるパッケージ（`node:*`・`react`・`@acme/*` など）。中のファイル（`react/jsx-runtime`）も禁じる */
+  packages?: string[];
+  /** `packages` から外すもの。`hono` を禁じて `hono/client` だけ通す、というとき */
+  exceptPackages?: string[];
+  /** ほかのファイルをいくつ挟んでも届かないことを求める。辿るのは `code` のファイルだけ */
+  indirect?: boolean;
   /** `from` のうち、Node や Bun の API を使うファイルだけを見る */
   fromServer?: boolean;
   /** この形の指定子なら通す（公開の入口や別名から読むのはよい、というとき） */
   allowSpec?: RegExp;
-  /** いま破っている所（`a.ts -> b.ts`） */
+  /** いま破っている所（`a.ts -> b.ts`。`indirect` なら、挟んだファイルも `a.ts -> x.ts -> b.ts`） */
   known?: string[];
 };
 
@@ -43,6 +49,8 @@ export type Only = {
    * 通す。無ければ、どれも import しない
    */
   packages?: string[];
+  /** `packages` から外すもの。`hono` を通して `hono/client` は通さない、というとき */
+  exceptPackages?: string[];
   /** 型だけの import も見る（既定）。配る型の宣言に出て、使う側にそのパッケージが要るようになるため */
   types?: boolean;
   /** いま破っている所（`a.ts -> b.ts`・`a.ts -> react`） */
