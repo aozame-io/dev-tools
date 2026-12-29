@@ -110,7 +110,8 @@ run = "bun packages/dev-tools/src/cli.ts conventions"
 [tasks.test]
 description = "単体テスト（カバレッジつき。ファイルごとに 90% 未満なら落とす）と、npm に出す形に固めて別のプロジェクトで動かす試験。Chrome（場所は BUN_CHROME_PATH でも渡せる）と ffmpeg が要る"
 depends = ["setup", "build"]
-run = ["bun test --coverage", "bun packages/dev-tools/src/cli.ts coverage"]
+# Chrome の試験を一度に始めすぎると、ほかを待つ時間だけで 1 件の上限（5 秒）を超える
+run = ["bun test --coverage --max-concurrency=4", "bun packages/dev-tools/src/cli.ts coverage"]
 
 [tasks."release:version"]
 description = "版を上げる（引数は patch・minor・x.y.z など）。main に入れると Release が npm に出す（docs/RELEASE.md）"
