@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 
 import type { Beat } from './hand';
 import { secondsOf, type Sound } from './sound';
-import type { Voice } from './speech';
+import type { Speech, Voice } from './speech';
 
 export type SayOptions = {
   page: Page;
@@ -68,8 +68,12 @@ export function createNarrator({
   };
 
   /** 読み始めて、`|` の時刻と読み終わりを決める */
-  const speak = async (text: string, words: string): Promise<typeof talk> => {
-    if (voice === undefined) {
+  const speak = async (
+    text: string,
+    words: string,
+    speech: Speech | undefined,
+  ): Promise<typeof talk> => {
+    if (speech === undefined) {
       const length = reading(words);
       const parts = text.split('|');
       const began = Date.now();
@@ -79,7 +83,7 @@ export function createNarrator({
       });
       return { cues, ends: began + length, words };
     }
-    const { sound, cues } = voice(text);
+    const { sound, cues } = speech;
     await play?.(sound);
     const began = Date.now();
     return {
@@ -99,11 +103,13 @@ export function createNarrator({
         throw new Error(
           `「|」が ${String(marks)} か所、動きが ${String(actions.length)} つ: ${text}`,
         );
+      // 字幕を出してから作ると、その分だけ声が遅れる。前の文を話しているあいだに作る
+      const speech = voice?.(text);
       await quiet();
       if (talk.cues.length > 0) console.warn(`操作しなかった「|」がある: ${talk.words}`);
       await show(words);
       await check?.(page);
-      talk = await speak(text, words);
+      talk = await speak(text, words, speech);
       if (actions.length === 0) {
         // 声が無いときは、字幕を読み終わるまで待ってから動かす
         if (voice === undefined) talk.cues = [];

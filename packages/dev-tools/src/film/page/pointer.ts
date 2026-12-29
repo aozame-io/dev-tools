@@ -5,7 +5,7 @@
  * 文字にしてブラウザーに渡すので、外の変数を使わない。
  */
 export function drawPointer(size: number): void {
-  /** 外の画面に置く矢印の id。iframe の中からも、これで見つけて動かす */
+  /** 外の画面に置く矢印の id。iframe の中からも、これで見つけて動かす。使う側が CSS で隠せるよう、README に書いてある */
   const POINTER = 'film-pointer';
   if (globalThis.self === globalThis.top) {
     const arrow = encodeURIComponent(

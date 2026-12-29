@@ -3,6 +3,8 @@ import type { BrowserContext, Page } from '@playwright/test';
 
 import { drawPointer } from './page/pointer';
 
+export { openDesktop, type Desktop, type DesktopOptions } from './desktop';
+export type { DesktopFont } from './desktopFonts';
 export type { FilmFont } from './faces';
 export { filmFonts, type FilmFonts, type FontOptions } from './fonts';
 export { createHand, type Beat, type Hand, type HandOptions } from './hand';

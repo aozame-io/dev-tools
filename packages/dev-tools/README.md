@@ -541,6 +541,9 @@ action for each: `say('まず|入れて、|書きます。', install, write)`. A
 an error. Without a voice, the caption stays for as long as it takes to read; the actions start in proportion to the
 text, and a hand moves after it.
 
+The arrow of `showPointer` is `#film-pointer`. Hide it where nothing is pointed at, such as a title card, with CSS:
+`#film-pointer { visibility: hidden }`.
+
 ### Fonts
 
 On a machine without Japanese fonts, Chrome draws Japanese in a Chinese font and says nothing. `into` gives every page
@@ -551,8 +554,9 @@ are still loading.
 - Where two fonts have the same character, the later one in the list is used. For a Chinese page put the Chinese font
   last
 - `latin: false` on a font leaves Latin letters and symbols to the page's own font
-- `weight` is needed where the page loads a font of the same name itself, with another range of weights; set it to the
-  page's (`'400 700'`). Chrome looks for characters in only one of the two
+- Fonts under the same name need the same range of weights, because Chrome looks for characters in only one of them. Set
+  `weight` (`'400 700'`) to that of the other font in the list, which is an error otherwise, or of the font that the page
+  itself loads
 - `system-ui`, `sans-serif` and `monospace` cannot be replaced. Give the elements that have no font one with `css`:
   `filmFonts(fonts, { css: 'button { font-family: "Noto Sans JP Variable" }' })`
 - The fonts come from a server on `localhost`. Chrome refuses it to pages that are `data:` URLs or plain `http` elsewhere;
@@ -564,3 +568,38 @@ are still loading.
 
 `check` sees frames of other sites, shadow roots, form fields and `::before`. It does not see text in a `<canvas>`; look
 at that yourself. Emoji may come from the machine.
+
+### Real windows
+
+`openDesktop` shows the windows of real programs, such as a desktop app, in the film. It opens a desktop that is not on
+any screen, moves the mouse and types in it, and streams it to an `<img>` in the page you record. Linux only.
+
+```ts
+import { openDesktop } from '@aozame/dev-tools/film';
+
+const desktop = await openDesktop({ locale: 'ja_JP.UTF-8', scale: 1.3 });
+Bun.serve({
+  port: 3000,
+  idleTimeout: 0,
+  fetch: ({ url }) =>
+    url.endsWith('/live')
+      ? desktop.stream()
+      : new Response('<img src="/live">', { headers: { 'content-type': 'text/html' } }),
+});
+
+desktop.start('/path/to/your-app');
+const window = await desktop.waitForWindow('メモ'); // the title of the window
+await desktop.place(window, { x: 150, y: 32 }, { width: 660, height: 520 });
+await desktop.moveTo({ x: 330, y: 202 }); // from the top left of the desktop
+await desktop.click();
+await desktop.type('牛乳を買う');
+await desktop.screenshot('docs/images/window.png');
+await desktop.close();
+```
+
+- On Ubuntu it needs `apt install xvfb openbox xdotool imagemagick ffmpeg`, and for Japanese apps
+  `language-pack-ja language-pack-gnome-ja`. A tool or language that is missing is an error, with the name to install
+- Apps see one font only, whatever is on the machine: Noto Sans JP (OFL-1.1, about 9 MB, fetched from GitHub on the
+  first run), or yours as `font: { family, files }`. A font split into many files, as in Fontsource, does not work in GTK
+- Apps run in `desktop.folder`, with an empty home folder. `close` stops them and deletes it, so read saved files before
+- `background` and `themerc` (of openbox) change the look. `fonts.check` does not see the text in the stream

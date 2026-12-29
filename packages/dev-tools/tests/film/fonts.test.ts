@@ -89,7 +89,8 @@ describe('正しい画面は止めない', () => {
 
   test.concurrent('あとから出た字の書体が、遅れて届く', async () => {
     const [face] = await readFaces(NOTO);
-    const late = `<style>@font-face { font-family: Late; src: url("${pages.slow(face?.file ?? '', 1500)}") }</style>`;
+    const late = (ms: number): string =>
+      `<style>@font-face { font-family: Late; src: url("${pages.slow(face?.file ?? '', ms)}") }</style>`;
     const add = (page: Page): Promise<void> =>
       page.evaluate(() => {
         const line = document.createElement('p');
@@ -98,10 +99,21 @@ describe('正しい画面は止めない', () => {
         document.body.append(line);
       });
     const fonts = await noto();
-    expect(await look(fonts, late, add)).toBe('');
+    expect(await look(fonts, late(1500), add)).toBe('');
+    // 1 回聞くだけで 1 秒を過ぎる、遅いパソコン
+    const slowly = async (page: Page): Promise<void> => {
+      await add(page);
+      const context = page.context();
+      const open = context.newCDPSession.bind(context);
+      context.newCDPSession = async (target) => {
+        await Bun.sleep(1100);
+        return open(target);
+      };
+    };
+    expect(await look(fonts, late(1500), slowly)).toBe('');
     // 待つ長さを過ぎたら止める
-    expect(await look(await noto({ patience: 100 }), late, add)).toContain('「の」が');
-  });
+    expect(await look(await noto({ patience: 100 }), late(30_000), add)).toContain('「の」が');
+  }, 20_000);
 
   test.concurrent('同じ名前で範囲の違う書体を、画面が先に足している', async () => {
     const [face] = await readFaces(NOTO);
@@ -139,6 +151,18 @@ describe('調べ方を変える', () => {
 });
 
 describe('書体を足す', () => {
+  test.concurrent('書体と分かるアドレスで配る', async () => {
+    const asked: string[] = [];
+    const listen = (page: Page): Promise<unknown> => {
+      page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+      return page.reload();
+    };
+    expect(await look(await noto(), `<p style="${GOOD}">${JA}</p>`, listen)).toBe('');
+    const files = asked.filter((path) => path !== '/');
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((path) => !/^\/\d+\.woff2$/u.test(path))).toEqual([]);
+  });
+
   test.concurrent('画面の CSS が書いている名前に当て、枠の中にも足す', async () => {
     const line = `<p style="font-family: 'Hiragino Sans', sans-serif">${JA}</p>`;
     const fonts = await filmFonts([{ ...NOTO, as: ['Hiragino Sans'] }]);

@@ -108,7 +108,7 @@ depends = ["setup"]
 run = "bun packages/dev-tools/src/cli.ts conventions"
 
 [tasks.test]
-description = "単体テスト（カバレッジつき。ファイルごとに 90% 未満なら落とす）と、npm に出す形に固めて別のプロジェクトで動かす試験。Chrome（場所は BUN_CHROME_PATH でも渡せる）と ffmpeg が要る"
+description = "単体テスト（カバレッジつき。ファイルごとに 90% 未満なら落とす）と、npm に出す形に固めて別のプロジェクトで動かす試験。Chrome（場所は BUN_CHROME_PATH でも渡せる）と ffmpeg が要る。Linux では Xvfb・openbox・xdotool・ImageMagick・xterm も"
 depends = ["setup", "build"]
 # Chrome の試験を一度に始めすぎると、ほかを待つ時間だけで 1 件の上限（5 秒）を超える
 run = ["bun test --coverage --max-concurrency=4", "bun packages/dev-tools/src/cli.ts coverage"]

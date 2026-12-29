@@ -161,12 +161,15 @@ test('`|` ごとに動きを渡す。字幕のあとと動きのあとに、書�
   const narrator = createNarrator({
     page,
     show: (words) => step(words)(),
-    voice: () => ({ sound: tone(1), cues: [0.1, 0.3] }),
+    voice: () => {
+      steps.push('声を作る');
+      return { sound: tone(1), cues: [0.1, 0.3] };
+    },
     play: () => steps.push('鳴らす'),
     check: step('調べる'),
   });
   await narrator.say('あ|い|う', step('1'), step('2'));
-  expect(steps).toEqual(['あいう', '調べる', '鳴らす', '1', '2', '調べる']);
+  expect(steps).toEqual(['声を作る', 'あいう', '調べる', '鳴らす', '1', '2', '調べる']);
   await expect(narrator.say('あ|い', step('1'), step('2'))).rejects.toThrow(
     '「|」が 1 か所、動きが 2 つ',
   );
