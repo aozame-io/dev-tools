@@ -1,4 +1,6 @@
 /** ライセンス、入れない依存、Node、Bun の版 */
+import { basename, dirname } from 'node:path';
+
 import {
   list,
   MISE,
@@ -89,7 +91,15 @@ function licenseProblem(file: string, license: unknown): Problem[] {
   return [{ rule: 'license', file, message: `license は "MIT"（${now}）` }];
 }
 
-/** `wanted`（設定の conventions.license）が無ければ見ない。MIT でないリポジトリでも使うため */
+/** 配るときに一緒に入るファイル。`LICENSE-UNICODE.txt` のような、中に含むほかのものの分は見ない */
+const LICENSE_TEXT = /^licen[cs]e(?:\.(?:md|txt))?$/iu;
+
+/**
+ * `private: true` のパッケージの LICENSE も見る。元は private のまま、固めるときに外して配るものがあるため。
+ * パッケージに LICENSE が無いのは落とさない（固めるときに写すことがある）。何の権利で配るかは、package.json の license で分かる。
+ *
+ * `wanted`（設定の conventions.license）が無ければ見ない。MIT でないリポジトリでも使うため
+ */
 export async function licenseProblems(repo: Repo, wanted?: string): Promise<Problem[]> {
   if (wanted === undefined) return [];
   if (wanted !== 'MIT')
@@ -98,17 +108,30 @@ export async function licenseProblems(repo: Repo, wanted?: string): Promise<Prob
     readTables(repo, PACKAGES),
     readTables(repo, /(?:^|\/)Cargo\.toml$/u),
   ]);
-  const text = repo.files.includes('LICENSE') ? await repo.read('LICENSE') : '';
+  // MIT と書いた package.json か Cargo.toml のあるフォルダ。MIT と書いていないものは、下でそのファイルのほうを落とす
+  const folders = new Set([
+    ...packages.filter(([, { license }]) => license === 'MIT').map(([file]) => dirname(file)),
+    ...crates
+      .filter(([, manifest]) => {
+        const { license } = table(manifest['package']);
+        return license === 'MIT' || table(license)['workspace'] === true;
+      })
+      .map(([file]) => dirname(file)),
+  ]);
+  const texts = repo.files.filter(
+    (file) => file !== 'LICENSE' && LICENSE_TEXT.test(basename(file)) && folders.has(dirname(file)),
+  );
+  const wrong = await Promise.all(
+    ['LICENSE', ...texts].map(async (file) => {
+      const text = repo.files.includes(file) ? await repo.read(file) : '';
+      return /^\s*(?:The )?MIT License/iu.test(text) ? [] : [{ file, text }];
+    }),
+  );
   return [
-    ...(/^\s*(?:The )?MIT License/iu.test(text)
-      ? []
-      : [
-          {
-            rule: 'license',
-            file: 'LICENSE',
-            message: text === '' ? '無い。MIT の全文を置く' : 'MIT License で始まっていない',
-          } satisfies Problem,
-        ]),
+    ...wrong.flat().map(({ file, text }): Problem => {
+      const message = text === '' ? '無いか、空。MIT の全文を置く' : 'MIT License で始まっていない';
+      return { rule: 'license', file, message };
+    }),
     // 外に出さないものは書かなくてよいが、書くなら MIT。根はリポジトリの顔なので、いつも書く
     ...packages.flatMap(([file, manifest]) =>
       file !== 'package.json' && manifest['private'] === true && manifest['license'] === undefined
