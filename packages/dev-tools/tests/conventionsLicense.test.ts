@@ -64,6 +64,23 @@ test('license: パッケージの LICENSE も見る', async () => {
     'license packages/a/LICENSE',
     'license packages/b/LICENSE.md',
   ]);
+  // LICENSE を置いたら配るつもりのもの。private でも package.json に license を書き、中身も MIT。
+  // publish = false の crate は中身だけ見る
+  const beside = {
+    'a/package.json': '{ "private": true }',
+    'a/LICENSE': GOOD.LICENSE,
+    'b/package.json': '{ "private": true }',
+    'b/LICENSE': 'ISC License',
+    'c/Cargo.toml': '[package]\nname = "c"\npublish = false\n',
+    'c/LICENSE': 'ISC License',
+    'app/package.json': '{ "private": true }',
+  };
+  expect(await broken(beside, { license: 'MIT' })).toEqual([
+    'license b/LICENSE',
+    'license c/LICENSE',
+    'license a/package.json',
+    'license b/package.json',
+  ]);
   // MIT でないと書いたパッケージは、package.json のほうだけを落とす（外すのも 1 か所で済む）
   const other = { 'x/package.json': '{ "license": "ISC" }', 'x/LICENSE': 'ISC License' };
   expect(await broken(other, { license: 'MIT' })).toEqual(['license x/package.json']);

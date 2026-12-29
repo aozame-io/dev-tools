@@ -301,7 +301,9 @@ What every repository of aozame-io agrees on. It reads the files that git sees, 
 | `hooks`        | lefthook is installed and has settings, and husky and pre-commit are not there                                                                         |
 | `rule-tests`   | the tests mention every lint rule of your own. They are not run, and nothing says that they are good                                                   |
 
-A package without a `LICENSE` of its own passes `license`, as long as its `license` says MIT.
+In `license`, a `package.json` with `private: true` and no `LICENSE` next to it is one that you do not publish, and need
+not say anything. With a `LICENSE` next to it, it has to say `"license": "MIT"`. A package that you do publish passes
+without a `LICENSE` of its own, as long as its `license` says MIT.
 
 `peerDependencies` are not looked at. Whether the version of Bun is the latest changes without any change of yours, so
 only `dev-tools conventions --latest` looks at it (over the network). Run that on a schedule, not on every pull request.
