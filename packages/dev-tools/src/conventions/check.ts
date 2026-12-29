@@ -41,10 +41,18 @@ export async function checkConventions(
   config: Conventions = {},
   latest?: string,
 ): Promise<Problem[]> {
+  // 見ていないのに「もう破っていない」と言うと、見なくなったことに気づけない
+  if (
+    config.license === undefined &&
+    config.except?.some(({ rule }) => rule === 'license') === true
+  )
+    throw new Error(
+      "conventions.license が無いので、ライセンスは見ていない。MIT なら license: 'MIT' を書き、違うなら except の license を消す",
+    );
   const repo = await openRepo(root);
   if (!repo.files.includes('package.json')) throw new Error(`package.json が無い（${root}）`);
   const found = await Promise.all([
-    licenseProblems(repo),
+    licenseProblems(repo, config.license),
     dependencyProblems(repo),
     toolProblems(repo),
     bunProblems(repo, latest),

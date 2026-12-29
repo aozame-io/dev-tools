@@ -103,7 +103,7 @@ depends = ["setup"]
 run = "bun packages/dev-tools/src/cli.ts architecture"
 
 [tasks."lint:conventions"]
-description = "aozame-io の共通の決まり（MIT・Bun・lefthook・依存に入れないもの）。自分の dev-tools で見る"
+description = "aozame-io の共通の決まり（Bun・lefthook・依存に入れないもの）。自分の dev-tools で見る"
 depends = ["setup"]
 run = "bun packages/dev-tools/src/cli.ts conventions"
 

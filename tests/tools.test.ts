@@ -65,7 +65,8 @@ test('conventions は、設定に項目が無くても動く', async () => {
   const { code, out } = await tool('conventions');
   expect(code).toBe(1);
   expect(out).toContain('✗ hooks: lefthook.yml');
-  expect(out).toContain('✗ license: LICENSE');
+  // ライセンスは、設定に書いたときだけ見る
+  expect(out).not.toContain('✗ license');
 });
 
 test('rust・retry・move は、設定に項目が無くても動く', async () => {

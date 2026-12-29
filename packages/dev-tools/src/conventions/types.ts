@@ -33,6 +33,8 @@ export type RuleTests = {
 };
 
 export type Conventions = {
+  /** リポジトリのライセンス。書いたときだけ確かめる。確かめられるのは MIT だけ */
+  license?: 'MIT';
   /** 決まりから外す所。もう破っていないものが残っていると落ちる */
   except?: Exception[];
   /** 自作の lint のルールと、その試験の場所 */

@@ -187,7 +187,7 @@ the file has changed, and lints in the `rustflags` of a cargo config are dropped
 |                                                       | What it finds                                                                     |
 | ----------------------------------------------------- | --------------------------------------------------------------------------------- |
 | [`dev-tools architecture`](#architecture)             | imports in the wrong direction, cycles, files in the wrong place, crowded folders |
-| [`dev-tools conventions`](#conventions)               | what differs from the conventions of aozame-io: MIT, Bun, lefthook, no Node       |
+| [`dev-tools conventions`](#conventions)               | what differs from the conventions of aozame-io: Bun, lefthook, no Node            |
 | [`dev-tools coverage`](#coverage)                     | files below the minimum, and files that no test loads                             |
 | [`dev-tools css-modules`](#css-modules)               | class names that do not exist, and classes that nothing reads                     |
 | [`dev-tools rust`](#rust)                             | format, clippy and tests of all Rust code; does nothing without Rust              |
@@ -256,23 +256,25 @@ rule stops anything new from the first day. An entry that is no longer broken is
 
 What every repository of aozame-io agrees on. It reads the files that git sees, needs no settings, and changes nothing.
 
-| Rule           | What it checks                                                                                                      |
-| -------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `license`      | `LICENSE` is MIT, and so is `license` in every `package.json` and `Cargo.toml` that is published                    |
-| `dependencies` | no Node, TypeScript, ESLint, oxlint, Biome, Prettier, oxfmt, husky and the like, also under another name            |
-| `node`         | no Node in `mise.toml`, and no `actions/setup-node`                                                                 |
-| `bun-version`  | the version of Bun is exact, and the same in `package.json`, `mise.toml` and the workflows                          |
-| `lint`         | `bun lint` runs with the [shared settings](#oxlint-bun-lint), and no other linter does                              |
-| `format`       | `bun fmt` runs, and no other formatter does                                                                         |
-| `loops`        | the ban on loops is not switched off in `.oxlintrc.json`, nor broken without a reason in `oxlint-suppressions.json` |
-| `hooks`        | lefthook is installed and has settings, and husky and pre-commit are not there                                      |
-| `rule-tests`   | the tests mention every lint rule of your own. They are not run, and nothing says that they are good                |
+| Rule           | What it checks                                                                                                                               |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `license`      | only with `license: 'MIT'` in the settings: `LICENSE` is MIT, and so is `license` in every `package.json` and `Cargo.toml` that is published |
+| `dependencies` | no Node, TypeScript, ESLint, oxlint, Biome, Prettier, oxfmt, husky and the like, also under another name                                     |
+| `node`         | no Node in `mise.toml`, and no `actions/setup-node`                                                                                          |
+| `bun-version`  | the version of Bun is exact, and the same in `package.json`, `mise.toml` and the workflows                                                   |
+| `lint`         | `bun lint` runs with the [shared settings](#oxlint-bun-lint), and no other linter does                                                       |
+| `format`       | `bun fmt` runs, and no other formatter does                                                                                                  |
+| `loops`        | the ban on loops is not switched off in `.oxlintrc.json`, nor broken without a reason in `oxlint-suppressions.json`                          |
+| `hooks`        | lefthook is installed and has settings, and husky and pre-commit are not there                                                               |
+| `rule-tests`   | the tests mention every lint rule of your own. They are not run, and nothing says that they are good                                         |
 
 `peerDependencies` are not looked at. Whether the version of Bun is the latest changes without any change of yours, so
 only `dev-tools conventions --latest` looks at it (over the network). Run that on a schedule, not on every pull request.
 
 ```ts
 conventions: {
+  // Leave it out if yours is not MIT: licenses are not looked at then. No other value is known
+  license: 'MIT',
   // Where the lint rules of your own are, one rule to a file with its name, and their tests
   ruleTests: [{ files: ['lint/rules/*.ts'], tests: ['tests/lint/**/*.test.ts'] }],
   except: [

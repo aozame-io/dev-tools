@@ -25,6 +25,7 @@ export default {
     ],
   },
   conventions: {
+    license: 'MIT',
     ruleTests: [
       {
         files: [`${TOOLS}/{tokenRules,markdownLinks}.ts`],

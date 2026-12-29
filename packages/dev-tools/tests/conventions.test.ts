@@ -75,7 +75,19 @@ test.each<[string, Record<string, string>, string[]]>([
     ['license a/Cargo.toml', 'license b/Cargo.toml', 'license f/Cargo.toml'],
   ],
 ])('license: %s', async (_what, files, expected) => {
-  expect(await broken(files)).toEqual(expected);
+  expect(await broken(files, { license: 'MIT' })).toEqual(expected);
+  // 書かなければ見ない
+  expect(await broken(files)).toEqual([]);
+});
+
+test('license: 守っていれば通り、外した所と、書き間違いと、見ていないのに外した所', async () => {
+  expect(await broken({}, { license: 'MIT' })).toEqual([]);
+  const except: Exception[] = [{ rule: 'license', file: 'a/package.json', why: '見本' }];
+  const files = { 'a/package.json': '{}' };
+  expect(await broken(files, { license: 'MIT', except })).toEqual([]);
+  await expect(broken(files, { except })).rejects.toThrow('conventions.license が無い');
+  const wrong = { license: 'Apache-2.0' as 'MIT' };
+  await expect(broken({}, wrong)).rejects.toThrow('書けるのは MIT だけ');
 });
 
 test('dependencies: 別の名前で入れたものも見つけ、peerDependencies は見ない', async () => {
