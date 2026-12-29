@@ -108,21 +108,25 @@ export async function licenseProblems(repo: Repo, wanted?: string): Promise<Prob
     readTables(repo, PACKAGES),
     readTables(repo, /(?:^|\/)Cargo\.toml$/u),
   ]);
-  // MIT と書いた package.json か Cargo.toml のあるフォルダ。MIT と書いていないものは、下でそのファイルのほうを落とす
+  const texts = repo.files.filter(
+    (file) => file !== 'LICENSE' && LICENSE_TEXT.test(basename(file)),
+  );
+  /** 隣に LICENSE があるか。あれば、`private` でも配るつもりのもの */
+  const hasText = (file: string): boolean => texts.some((text) => dirname(text) === dirname(file));
+  // LICENSE の中身を見るフォルダ。MIT でないと書いたものは、下で package.json か Cargo.toml のほうだけを落とす
   const folders = new Set([
-    ...packages.filter(([, { license }]) => license === 'MIT').map(([file]) => dirname(file)),
+    ...packages
+      .filter(([, { license }]) => license === undefined || license === 'MIT')
+      .map(([file]) => dirname(file)),
     ...crates
       .filter(([, manifest]) => {
         const { license } = table(manifest['package']);
-        return license === 'MIT' || table(license)['workspace'] === true;
+        return license === undefined || license === 'MIT' || table(license)['workspace'] === true;
       })
       .map(([file]) => dirname(file)),
   ]);
-  const texts = repo.files.filter(
-    (file) => file !== 'LICENSE' && LICENSE_TEXT.test(basename(file)) && folders.has(dirname(file)),
-  );
   const wrong = await Promise.all(
-    ['LICENSE', ...texts].map(async (file) => {
+    ['LICENSE', ...texts.filter((file) => folders.has(dirname(file)))].map(async (file) => {
       const text = repo.files.includes(file) ? await repo.read(file) : '';
       return /^\s*(?:The )?MIT License/iu.test(text) ? [] : [{ file, text }];
     }),
@@ -132,9 +136,12 @@ export async function licenseProblems(repo: Repo, wanted?: string): Promise<Prob
       const message = text === '' ? '無いか、空。MIT の全文を置く' : 'MIT License で始まっていない';
       return { rule: 'license', file, message };
     }),
-    // 外に出さないものは書かなくてよいが、書くなら MIT。根はリポジトリの顔なので、いつも書く
+    // 外に出さないもの（private で、LICENSE も置いていない）は書かなくてよいが、書くなら MIT。根はリポジトリの顔なので、いつも書く
     ...packages.flatMap(([file, manifest]) =>
-      file !== 'package.json' && manifest['private'] === true && manifest['license'] === undefined
+      file !== 'package.json' &&
+      manifest['private'] === true &&
+      manifest['license'] === undefined &&
+      !hasText(file)
         ? []
         : licenseProblem(file, manifest['license']),
     ),
