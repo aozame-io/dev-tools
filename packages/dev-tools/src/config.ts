@@ -39,7 +39,7 @@ const KEYS: Record<keyof DevToolsConfig, readonly string[]> = {
     'folders',
     'places',
   ],
-  conventions: ['except', 'ruleTests'],
+  conventions: ['license', 'except', 'ruleTests'],
   coverage: ['files', 'except', 'min', 'report'],
   cssModules: ['styles', 'code'],
   move: ['aliases', 'except'],

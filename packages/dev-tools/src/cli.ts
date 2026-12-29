@@ -11,7 +11,7 @@ import { rust } from './rust';
 
 const USAGE = `使い方: dev-tools <コマンド>
   architecture                         構成の決まり（import の向き・輪・層・置き場所・ファイルの数）
-  conventions [--latest]               aozame-io の共通の決まり（MIT・Bun・lefthook など。--latest は Bun が最新かも見る）
+  conventions [--latest]               aozame-io の共通の決まり（Bun・lefthook など。--latest は Bun が最新かも見る）
   coverage                             bun test --coverage の結果（ファイルごとの下限と、読まれていないファイル）
   css-modules                          CSS Modules のクラスの書き間違いと使い残し
   rust <fmt | fmt:check | lint | test>   Rust の整形・検査・試験（Rust が無ければ何もしない）

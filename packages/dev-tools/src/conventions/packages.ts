@@ -89,7 +89,11 @@ function licenseProblem(file: string, license: unknown): Problem[] {
   return [{ rule: 'license', file, message: `license は "MIT"（${now}）` }];
 }
 
-export async function licenseProblems(repo: Repo): Promise<Problem[]> {
+/** `wanted`（設定の conventions.license）が無ければ見ない。MIT でないリポジトリでも使うため */
+export async function licenseProblems(repo: Repo, wanted?: string): Promise<Problem[]> {
+  if (wanted === undefined) return [];
+  if (wanted !== 'MIT')
+    throw new Error(`conventions.license に書けるのは MIT だけ（${wanted} になっている）`);
   const [packages, crates] = await Promise.all([
     readTables(repo, PACKAGES),
     readTables(repo, /(?:^|\/)Cargo\.toml$/u),
