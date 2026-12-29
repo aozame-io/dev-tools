@@ -108,7 +108,7 @@ depends = ["setup"]
 run = "bun packages/dev-tools/src/cli.ts conventions"
 
 [tasks.test]
-description = "単体テスト（カバレッジつき。ファイルごとに 90% 未満なら落とす）と、npm に出す形に固めて別のプロジェクトで動かす試験"
+description = "単体テスト（カバレッジつき。ファイルごとに 90% 未満なら落とす）と、npm に出す形に固めて別のプロジェクトで動かす試験。Chrome（場所は BUN_CHROME_PATH でも渡せる）と ffmpeg が要る"
 depends = ["setup", "build"]
 run = ["bun test --coverage", "bun packages/dev-tools/src/cli.ts coverage"]
 

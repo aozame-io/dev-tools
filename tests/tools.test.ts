@@ -114,6 +114,44 @@ test('知らないコマンドと、書き間違えた設定は落ちる', async
   await app.write('dev-tools.config.ts', right);
 });
 
+test('film。固めたパッケージの道具で、書体を決めて撮る', async () => {
+  const chrome = process.env['BUN_CHROME_PATH'] ?? '';
+  await app.write(
+    'film.ts',
+    `import { chromium } from '@playwright/test';
+import { filmFonts, showPointer, startRecording } from '@aozame/dev-tools/film';
+
+const browser = await chromium.launch(${JSON.stringify(chrome === '' ? { channel: 'chrome' } : { executablePath: chrome })});
+const page = await browser.newPage({ viewport: { width: 320, height: 180 } });
+const css = import.meta.resolve('@fontsource-variable/noto-sans-jp/index.css');
+const fonts = await filmFonts([{ css, as: ['Film'] }]);
+await fonts.into(page);
+await showPointer(page);
+const server = Bun.serve({
+  port: 0,
+  fetch: (request) =>
+    new Response('<!doctype html><p style="font-family:' + new URL(request.url).pathname.slice(1) + '">日本語</p>', {
+      headers: { 'content-type': 'text/html;charset=utf-8' },
+    }),
+});
+await page.goto(server.url.href + 'Film');
+await fonts.check(page);
+const recording = await startRecording(page);
+await page.mouse.move(100, 100);
+await page.waitForTimeout(300);
+await recording.save('out/film.mp4');
+await page.goto(server.url.href + 'serif');
+console.log(await fonts.check(page).catch(String));
+await browser.close();
+await server.stop(true);
+`,
+  );
+  const { code, out } = await app.run('bun', 'film.ts');
+  expect(out).toContain('「日本語」が');
+  expect(code).toBe(0);
+  expect(app.file('out/film.mp4').size).toBeGreaterThan(500);
+}, 30_000);
+
 test('token-rules', async () => {
   await app.write('tokens.css', ':root { --acme-space-s: 4px }\n');
   await app.write(

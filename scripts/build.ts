@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const PACKAGE = resolve(import.meta.dir, '../packages/dev-tools');
 const DIST = join(PACKAGE, 'dist');
 const ENTRIES = {
-  bun: ['cli', 'index'],
+  bun: ['cli', 'index', 'film/index'],
   node: ['tokenRules', 'markdownLinks', 'markdownText'],
 } as const;
 
