@@ -4,9 +4,11 @@
  * 日本語の書体が無いパソコン（クラウドなど）では、Chrome が何も言わずに、日本語を中国語の書体で描く。
  * 読ませるだけでは、書体の指定の書き漏れに気づけないので、撮る前と字幕を変えるたびに `check` で確かめる。
  */
+import { extname } from 'node:path';
+
 import type { BrowserContext, Frame, Page } from '@playwright/test';
 
-import { charactersIn, readFaces, type Face, type FilmFont } from './faces';
+import { charactersIn, checkWeights, readFaces, type Face, type FilmFont } from './faces';
 import { checkFonts, type CheckOptions } from './fontCheck';
 import { addFaces, type PageFonts } from './page/addFaces';
 
@@ -27,12 +29,16 @@ export type FilmFonts = {
   check: (page: Page) => Promise<void>;
 };
 
-/** Service Worker のある画面でも読めるように、`page.route` ではなく本物のサーバーにする */
+/**
+ * Service Worker のある画面でも読めるように、`page.route` ではなく本物のサーバーにする。アドレスには、もとの拡張子を付ける。
+ * 無いと、MSW などが書体と見分けられず、知らないリクエストとして画面に知らせる
+ */
 function serve(faces: readonly Face[]): string[] {
+  const names = faces.map(({ file }, index) => `/${String(index)}${extname(file)}`);
   const server = Bun.serve({
     port: 0,
     fetch(request) {
-      const face = faces[Number(new URL(request.url).pathname.slice(1))];
+      const face = faces[names.indexOf(new URL(request.url).pathname)];
       if (face === undefined) return new Response(null, { status: 404 });
       return new Response(Bun.file(face.file), {
         headers: { 'access-control-allow-origin': '*', 'cache-control': 'max-age=31536000' },
@@ -41,7 +47,7 @@ function serve(faces: readonly Face[]): string[] {
   });
   // 撮り終わったら、このサーバーを待たずに終わる
   server.unref();
-  return faces.map((_, index) => `url("${new URL(String(index), server.url).href}")`);
+  return names.map((name) => `url("${new URL(name, server.url).href}")`);
 }
 
 /** `text` の字だけを抜き出した書体。字が 1 つも無いファイルは空にする */
@@ -79,6 +85,7 @@ export async function filmFonts(
 ): Promise<FilmFonts> {
   const read = await Promise.all(fonts.map(readFaces));
   const faces = read.flat();
+  checkWeights(faces);
   const sources = embed === undefined ? serve(faces) : await embedded(faces, embed);
   const given: PageFonts = {
     css,

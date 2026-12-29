@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { charactersIn, readFaces, withoutLatin } from '../../src/film/faces';
+import { charactersIn, checkWeights, readFaces, withoutLatin } from '../../src/film/faces';
 import { allowedIn, extraSpaces, firstFamily, quoted } from '../../src/film/written';
 
 let folder: string;
@@ -61,6 +61,29 @@ describe('readFaces', () => {
     await Bun.write(none, 'p { color: red }');
     await expect(readFaces({ css: none })).rejects.toThrow('書体が 1 つも無い');
   });
+});
+
+test('同じ名前に、受け持つ字の違う太さを混ぜたら落とす', () => {
+  const face = (weight: string, range: string, style = 'normal') => ({
+    file: 'a.woff2',
+    families: ['Acme'],
+    weight,
+    style,
+    range,
+  });
+  expect(() => {
+    checkWeights([face('100 900', 'U+3042'), face('400 700', 'U+41')]);
+  }).toThrow(
+    'Acme（normal） に割り当てた書体の太さが違い、字が抜ける。weight でそろえる: 100 900 と 400 700',
+  );
+  checkWeights([
+    // 太さごとにファイルがある書体
+    face('400', 'U+41'),
+    face('400', 'U+3042'),
+    face('700', 'U+3042'),
+    face('700', 'U+41'),
+    face('400 700', 'U+41', 'italic'),
+  ]);
 });
 
 test('withoutLatin は、英字と記号だけを除く', () => {

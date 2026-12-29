@@ -554,8 +554,9 @@ are still loading.
 - Where two fonts have the same character, the later one in the list is used. For a Chinese page put the Chinese font
   last
 - `latin: false` on a font leaves Latin letters and symbols to the page's own font
-- `weight` is needed where the page loads a font of the same name itself, with another range of weights; set it to the
-  page's (`'400 700'`). Chrome looks for characters in only one of the two
+- Fonts under the same name need the same range of weights, because Chrome looks for characters in only one of them. Set
+  `weight` (`'400 700'`) to that of the other font in the list, which is an error otherwise, or of the font that the page
+  itself loads
 - `system-ui`, `sans-serif` and `monospace` cannot be replaced. Give the elements that have no font one with `css`:
   `filmFonts(fonts, { css: 'button { font-family: "Noto Sans JP Variable" }' })`
 - The fonts come from a server on `localhost`. Chrome refuses it to pages that are `data:` URLs or plain `http` elsewhere;

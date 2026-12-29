@@ -151,6 +151,18 @@ describe('調べ方を変える', () => {
 });
 
 describe('書体を足す', () => {
+  test.concurrent('書体と分かるアドレスで配る', async () => {
+    const asked: string[] = [];
+    const listen = (page: Page): Promise<unknown> => {
+      page.on('request', (request) => asked.push(new URL(request.url()).pathname));
+      return page.reload();
+    };
+    expect(await look(await noto(), `<p style="${GOOD}">${JA}</p>`, listen)).toBe('');
+    const files = asked.filter((path) => path !== '/');
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((path) => !/^\/\d+\.woff2$/u.test(path))).toEqual([]);
+  });
+
   test.concurrent('画面の CSS が書いている名前に当て、枠の中にも足す', async () => {
     const line = `<p style="font-family: 'Hiragino Sans', sans-serif">${JA}</p>`;
     const fonts = await filmFonts([{ ...NOTO, as: ['Hiragino Sans'] }]);

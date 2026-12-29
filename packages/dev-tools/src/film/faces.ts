@@ -15,8 +15,8 @@ export type FilmFont = {
   /** 英字と記号も、この書体で出すか。既定は true。英字を別の書体で出す画面では false にする */
   latin?: boolean;
   /**
-   * 太さの範囲。省くと、CSS に書いてあるとおり。画面が同じ名前の書体を自分でも読んでいるときは、その太さ（`400 700` など）に
-   * そろえる。違うと、Chrome は片方の書体にしか字を探さない
+   * 太さの範囲。省くと、CSS に書いてあるとおり。同じ名前に割り当てるほかの書体や、画面が同じ名前で自分でも読んでいる書体が
+   * あるときは、その太さ（`400 700` など）にそろえる。違うと、Chrome は片方の書体にしか字を探さない
    */
   weight?: string;
 };
@@ -94,4 +94,19 @@ export async function readFaces({
       family === undefined ? `書体が 1 つも無い: ${path}` : `${family} という書体が無い: ${path}`,
     );
   return faces;
+}
+
+/** 同じ名前なのに、太さによって受け持つ字が違えば落とす。Chrome は、太さの合う書体の中でしか字を探さない */
+export function checkWeights(faces: readonly Face[]): void {
+  const all = faces.flatMap((face) => face.families.map((family) => ({ ...face, family })));
+  Map.groupBy(all, ({ family, style }) => `${family}（${style}）`).forEach((group, name) => {
+    const ranges = Map.groupBy(group, ({ weight }) => weight);
+    const covered = [...ranges.values()].map((same) =>
+      [...new Set(same.map(({ range }) => range))].toSorted().join(','),
+    );
+    if (new Set(covered).size > 1)
+      throw new Error(
+        `${name} に割り当てた書体の太さが違い、字が抜ける。weight でそろえる: ${[...ranges.keys()].join(' と ')}`,
+      );
+  });
 }
