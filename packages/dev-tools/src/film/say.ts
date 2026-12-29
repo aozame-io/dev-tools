@@ -104,8 +104,7 @@ export function createNarrator({
           `「|」が ${String(marks)} か所、動きが ${String(actions.length)} つ: ${text}`,
         );
       // 字幕を出してから作ると、その分だけ声が遅れる。前の文を話しているあいだに作る
-      const speech = voice?.(text);
-      await quiet();
+      const [speech] = await Promise.all([voice?.(text), quiet()]);
       if (talk.cues.length > 0) console.warn(`操作しなかった「|」がある: ${talk.words}`);
       await show(words);
       await check?.(page);

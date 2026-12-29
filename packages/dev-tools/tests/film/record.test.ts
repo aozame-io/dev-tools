@@ -3,11 +3,13 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from 
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
 
 import type { Browser, Page } from '@playwright/test';
 
 import { createHand, createNarrator, showPointer, startRecording } from '../../src/film';
 import { readingTime } from '../../src/film/say';
+import { openWorker } from '../../src/film/voice';
 import { openBrowser, servePages, type Pages } from './browser';
 
 const SIZE = { width: 640, height: 360 };
@@ -150,6 +152,27 @@ test('声の `|` に合わせて、手で押す', async () => {
   await narrator.quiet();
   expect(Date.now() - began).toBeGreaterThanOrEqual(1300);
   expect(shown).toEqual(['ここを押します']);
+});
+
+test('声を作っているあいだも、画面の動きが止まらずに写る', async () => {
+  const worker = new Worker(new URL('slowVoice.ts', import.meta.url));
+  const narrator = createNarrator({
+    page,
+    show: () => Promise.resolve(),
+    voice: await openWorker(worker),
+  });
+  const times: number[] = [];
+  await page.screencast.start({ onFrame: ({ timestamp }) => times.push(timestamp) });
+  await page.setContent(
+    '<style>@keyframes go { from { margin-left: 0 } to { margin-left: 300px } } p { animation: go 1.5s linear }</style><p>→</p>',
+  );
+  const began = Date.now();
+  await narrator.say('あ');
+  await page.screencast.stop();
+  await worker.terminate();
+  // 声を作る 500 ミリ秒のあいだにも、こまが届いている
+  const moving = times.filter((time) => time > began + 100 && time < began + 500);
+  expect(moving.length).toBeGreaterThan(5);
 });
 
 test('`|` ごとに動きを渡す。字幕のあとと動きのあとに、書体を調べる', async () => {

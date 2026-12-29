@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const PACKAGE = resolve(import.meta.dir, '../packages/dev-tools');
 const DIST = join(PACKAGE, 'dist');
 const ENTRIES = {
-  bun: ['cli', 'index', 'film/index'],
+  bun: ['cli', 'index', 'film/index', 'film/voiceWorker'],
   node: ['tokenRules', 'markdownLinks', 'markdownText'],
 } as const;
 
@@ -31,7 +31,7 @@ await chmod(join(DIST, 'cli.js'), 0o755);
 const typed = await Bun.build({
   entrypoints: Object.values(ENTRIES)
     .flat()
-    .filter((name) => name !== 'cli')
+    .filter((name) => name !== 'cli' && name !== 'film/voiceWorker')
     .map((name) => join(PACKAGE, `src/${name}.ts`)),
   root: join(PACKAGE, 'src'),
   target: 'bun',

@@ -51,8 +51,9 @@ export default {
   coverage: {
     files: ['packages/dev-tools/src/**/*.ts'],
     except: [
-      // 別のプロセスで動くので数えられない。tests/tools.test.ts が、固めたものを動かして確かめる
+      // 別のプロセスかスレッドで動くので数えられない。tests/tools.test.ts が、固めたものを動かして確かめる
       'packages/dev-tools/src/cli.ts',
+      'packages/dev-tools/src/film/voiceWorker.ts',
       // ブラウザーの中で動くので数えられない。tests/film が、足した書体と矢印を画面で確かめる
       'packages/dev-tools/src/film/page/*.ts',
       // 道具を並べるだけで、型の宣言しか無い

@@ -12,7 +12,7 @@ export default {
     // dist/ は git に無いので、元のファイルを入口にする
     'packages/dev-tools': {
       entry: [
-        'src/{cli,index,film/index,tokenRules,markdownLinks,markdownText}.ts',
+        'src/{cli,index,film/index,film/voiceWorker,tokenRules,markdownLinks,markdownText}.ts',
         'tests/**/*.test.ts',
       ],
       project: ['src/**', 'tests/**'],

@@ -152,6 +152,49 @@ await server.stop(true);
   expect(app.file('out/film.mp4').size).toBeGreaterThan(500);
 }, 30_000);
 
+test('film の声。固めたパッケージの、別のスレッドで作る', async () => {
+  // モデルは取らずに、同じ形の偽物を、パッケージのすぐそばに置く
+  const fake = 'node_modules/@aozame/dev-tools/node_modules/chibi-runtime';
+  await app.write(
+    `${fake}/package.json`,
+    '{ "name": "chibi-runtime", "type": "module", "exports": { ".": "./index.js", "./tts": "./tts.js" } }',
+  );
+  await app.write(
+    `${fake}/index.js`,
+    `export const resolve = (name) => ({ entry: { name }, file: { file: 'model.bin', size: 1 } });
+export const fetchModel = () => Promise.resolve(new Uint8Array(1));
+`,
+  );
+  await app.write(
+    `${fake}/tts.js`,
+    `export const load = (model, { base }) => Promise.resolve({
+  frameMs: 10,
+  reader: { read_layer1_with_words: () => JSON.stringify({ symbols: ['a', 'b', 'c'] }) },
+  speak(sentence, { voice, durations }) {
+    if (sentence === 'だめ') throw new Error('読めない字');
+    durations({ sentence, frames: [1, 1, 1] });
+    return { audio: Float32Array.of(Bun.isMainThread ? 1 : 0, voice === 'yamato' ? 1 : 0), sampleRate: 100 };
+  },
+});
+`,
+  );
+  await app.write(
+    'voice.ts',
+    `import { loadVoice } from '@aozame/dev-tools/film';
+
+const read = await loadVoice({ voice: 'yamato', cache: 'models' });
+const { sound, cues } = await read('あ|い');
+console.log(JSON.stringify([[...sound.samples], sound.rate, cues]));
+console.log(await read('だめ').catch(String));
+`,
+  );
+  // 読み終わったら、スレッドを閉じなくても終わる
+  expect(await app.run('bun', 'voice.ts')).toEqual({
+    code: 0,
+    out: '[[0,1],100,[0.01]]\nError: 読めない字\n',
+  });
+});
+
 test('token-rules', async () => {
   await app.write('tokens.css', ':root { --acme-space-s: 4px }\n');
   await app.write(
