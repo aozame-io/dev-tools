@@ -256,17 +256,19 @@ rule stops anything new from the first day. An entry that is no longer broken is
 
 What every repository of aozame-io agrees on. It reads the files that git sees, needs no settings, and changes nothing.
 
-| Rule           | What it checks                                                                                                                               |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `license`      | only with `license: 'MIT'` in the settings: `LICENSE` is MIT, and so is `license` in every `package.json` and `Cargo.toml` that is published |
-| `dependencies` | no Node, TypeScript, ESLint, oxlint, Biome, Prettier, oxfmt, husky and the like, also under another name                                     |
-| `node`         | no Node in `mise.toml`, and no `actions/setup-node`                                                                                          |
-| `bun-version`  | the version of Bun is exact, and the same in `package.json`, `mise.toml` and the workflows                                                   |
-| `lint`         | `bun lint` runs with the [shared settings](#oxlint-bun-lint), and no other linter does                                                       |
-| `format`       | `bun fmt` runs, and no other formatter does                                                                                                  |
-| `loops`        | the ban on loops is not switched off in `.oxlintrc.json`, nor broken without a reason in `oxlint-suppressions.json`                          |
-| `hooks`        | lefthook is installed and has settings, and husky and pre-commit are not there                                                               |
-| `rule-tests`   | the tests mention every lint rule of your own. They are not run, and nothing says that they are good                                         |
+| Rule           | What it checks                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `license`      | only with `license: 'MIT'` in the settings: `LICENSE` is MIT, in the root and next to every `package.json` and `Cargo.toml`, and so is their `license` |
+| `dependencies` | no Node, TypeScript, ESLint, oxlint, Biome, Prettier, oxfmt, husky and the like, also under another name                                               |
+| `node`         | no Node in `mise.toml`, and no `actions/setup-node`                                                                                                    |
+| `bun-version`  | the version of Bun is exact, and the same in `package.json`, `mise.toml` and the workflows                                                             |
+| `lint`         | `bun lint` runs with the [shared settings](#oxlint-bun-lint), and no other linter does                                                                 |
+| `format`       | `bun fmt` runs, and no other formatter does                                                                                                            |
+| `loops`        | the ban on loops is not switched off in `.oxlintrc.json`, nor broken without a reason in `oxlint-suppressions.json`                                    |
+| `hooks`        | lefthook is installed and has settings, and husky and pre-commit are not there                                                                         |
+| `rule-tests`   | the tests mention every lint rule of your own. They are not run, and nothing says that they are good                                                   |
+
+A package without a `LICENSE` of its own passes `license`, as long as its `license` says MIT.
 
 `peerDependencies` are not looked at. Whether the version of Bun is the latest changes without any change of yours, so
 only `dev-tools conventions --latest` looks at it (over the network). Run that on a schedule, not on every pull request.

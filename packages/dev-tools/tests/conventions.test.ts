@@ -7,87 +7,12 @@ import {
   conventions,
   latestBun,
 } from '../src/conventions/check';
-import type { Conventions, Exception } from '../src/conventions/types';
+import type { Exception } from '../src/conventions/types';
+import { broken, GOOD, manifest, repo } from './conventionsRepo';
 import { project } from './project';
-
-const PACKAGE = {
-  license: 'MIT',
-  packageManager: 'bun@1.5.0',
-  devDependencies: { '@types/bun': '1.5.0', lefthook: '2.3.3' },
-};
-const GOOD = {
-  LICENSE: 'MIT License\n\nCopyright (c) 2026 someone\n',
-  'package.json': JSON.stringify(PACKAGE),
-  'lefthook.yml': 'pre-commit:\n',
-  '.oxlintrc.json':
-    '{ // 共通の決まり\n "extends": ["./node_modules/@aozame/dev-tools/oxlint.json"] }',
-  'mise.toml':
-    '[tools]\nbun = "1.5.0"\n[tasks.fmt]\nrun = ["bun fmt ."]\n[tasks]\nlint = "bun lint"\n',
-};
-
-async function repo(files: Record<string, string>): Promise<string> {
-  const root = await project({ ...GOOD, ...files });
-  await Bun.$`git init --quiet`.cwd(root);
-  return root;
-}
-/** 破った所を `決まり ファイル 名前` で並べる */
-async function broken(
-  files: Record<string, string>,
-  config?: Conventions,
-  latest?: string,
-): Promise<string[]> {
-  const problems = await checkConventions(await repo(files), config, latest);
-  return problems.map(({ rule, file, name }) => [rule, file, name ?? ''].join(' ').trim());
-}
-const manifest = (more: object): string => JSON.stringify({ ...PACKAGE, ...more });
 
 test('全部守っていれば、設定が無くても通る', async () => {
   expect(await broken({})).toEqual([]);
-});
-
-test.each<[string, Record<string, string>, string[]]>([
-  ['LICENSE が MIT でない', { LICENSE: 'Apache License' }, ['license LICENSE']],
-  ['LICENSE が空', { LICENSE: '' }, ['license LICENSE']],
-  [
-    '根の license',
-    { 'package.json': manifest({ private: true, license: undefined }) },
-    ['license package.json'],
-  ],
-  [
-    '出すパッケージに license が無く、出さないものが MIT でない',
-    {
-      'packages/a/package.json': '{}',
-      'packages/b/package.json': '{ "private": true, "license": "ISC" }',
-      'packages/c/package.json': '{ "private": true }',
-    },
-    ['license packages/a/package.json', 'license packages/b/package.json'],
-  ],
-  [
-    'Cargo.toml',
-    {
-      'a/Cargo.toml': '[package]\nname = "a"\nlicense = "GPL-3.0"\n',
-      'b/Cargo.toml': '[package]\nname = "b"\n',
-      'c/Cargo.toml': '[package]\nname = "c"\npublish = false\n',
-      'd/Cargo.toml': '[package]\nname = "d"\nlicense.workspace = true\n',
-      'e/Cargo.toml': '[workspace]\nmembers = []\n',
-      'f/Cargo.toml': '[workspace.package]\nlicense = "ISC"\n',
-    },
-    ['license a/Cargo.toml', 'license b/Cargo.toml', 'license f/Cargo.toml'],
-  ],
-])('license: %s', async (_what, files, expected) => {
-  expect(await broken(files, { license: 'MIT' })).toEqual(expected);
-  // 書かなければ見ない
-  expect(await broken(files)).toEqual([]);
-});
-
-test('license: 守っていれば通り、外した所と、書き間違いと、見ていないのに外した所', async () => {
-  expect(await broken({}, { license: 'MIT' })).toEqual([]);
-  const except: Exception[] = [{ rule: 'license', file: 'a/package.json', why: '見本' }];
-  const files = { 'a/package.json': '{}' };
-  expect(await broken(files, { license: 'MIT', except })).toEqual([]);
-  await expect(broken(files, { except })).rejects.toThrow('conventions.license が無い');
-  const wrong = { license: 'Apache-2.0' as 'MIT' };
-  await expect(broken({}, wrong)).rejects.toThrow('書けるのは MIT だけ');
 });
 
 test('dependencies: 別の名前で入れたものも見つけ、peerDependencies は見ない', async () => {
