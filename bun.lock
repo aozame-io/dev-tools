@@ -18,7 +18,7 @@
     },
     "packages/dev-tools": {
       "name": "@aozame/dev-tools",
-      "version": "0.1.10",
+      "version": "0.1.11",
       "bin": {
         "dev-tools": "dist/cli.js",
       },
