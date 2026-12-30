@@ -541,6 +541,9 @@ action for each: `say('まず|入れて、|書きます。', install, write)`. A
 an error. Without a voice, the caption stays for as long as it takes to read; the actions start in proportion to the
 text, and a hand moves after it.
 
+`loadVoice` makes the sound in another thread, because motion freezes in the film while the recording thread is busy.
+Make a voice of your own there too, and return a promise.
+
 The arrow of `showPointer` is `#film-pointer`. Hide it where nothing is pointed at, such as a title card, with CSS:
 `#film-pointer { visibility: hidden }`.
 
