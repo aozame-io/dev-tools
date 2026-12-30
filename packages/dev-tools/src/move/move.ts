@@ -2,7 +2,8 @@
  * `dev-tools move <今の場所> <新しい場所> [<今の場所> <新しい場所> …]`: ファイルかフォルダを動かし、
  * それを指している所をリポジトリ中で書き直す（import、別名、package.json の exports、設定、ドキュメント）。
  *
- * `--map <file.json>` なら、`{ "今の場所": "新しい場所" }` の表でまとめて動かす。`--dry` は、動かさずに数だけ出す。
+ * `--map <file.json>` なら、`{ "今の場所": "新しい場所" }` の表でまとめて動かす。`--dry` は、動かさずに数と一覧だけ出す。
+ * import 以外で書き直した行（文字列、リンク、書いてあるパス）は、意味が違うことがあるので最後に一覧で出す。
  * 直せないもの（glob や、組み立てて作るパス）は、あとの整形と検査で見つける。
  */
 import { existsSync, statSync } from 'node:fs';
@@ -10,7 +11,7 @@ import { mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { type Aliases, expandMoves, rewriteAll } from './rewrite';
+import { type Aliases, expandMoves, rewriteAll, type Rewritten } from './rewrite';
 
 export type Move = {
   /** 別名の頭 → 指しているフォルダ。package.json の `"#internal/*": "./src/*"` なら `{ '#internal/': 'src/' }` */
@@ -37,6 +38,17 @@ async function readPairs(
       at % 2 === 0 ? [[from, positionals[at + 1] ?? '']] : [],
     ),
   ];
+}
+
+const short = (line: string): string => line.trim().slice(0, 160);
+
+/** import 以外で書き直した行を出す。`placeOf` は、そのファイルが今ある場所 */
+function showOthers(others: readonly Rewritten[], placeOf: (file: string) => string): void {
+  if (others.length === 0) return;
+  console.log(`import 以外で書き直す行: ${String(others.length)}（意図どおりか見る）`);
+  others.forEach(({ file, line, before, after }) => {
+    console.log(`${placeOf(file)}:${String(line)}\n  - ${short(before)}\n  + ${short(after)}`);
+  });
 }
 
 /** 終了コードを返す */
@@ -73,10 +85,13 @@ export async function move(root: string, args: string[], config: Move = {}): Pro
     // oxlint-disable-next-line node/no-sync -- 文字の置き換えの中から、1 つずつ確かめる
     return existsSync(path) && statSync(path).isFile();
   };
-  const changed = rewriteAll(files, tracked, moves, config.aliases, onDisk);
+  const { changed, others } = rewriteAll(files, tracked, moves, config.aliases, onDisk);
 
   console.log(`動かす: ${String(moves.size)} ファイル、書き直す: ${String(changed.size)} ファイル`);
-  if (values.dry) return 0;
+  if (values.dry) {
+    showOthers(others, (file) => file);
+    return 0;
+  }
 
   // oxlint-disable-next-line no-restricted-syntax -- git の索引は、同時に書き換えられない
   for (const [from, to] of moves) {
@@ -88,6 +103,7 @@ export async function move(root: string, args: string[], config: Move = {}): Pro
   await Promise.all(
     [...changed].map(([file, text]) => Bun.write(join(root, moves.get(file) ?? file), text)),
   );
+  showOthers(others, (file) => moves.get(file) ?? file);
   console.log('終わり。続けて、整形と検査を回す');
   return 0;
 }
