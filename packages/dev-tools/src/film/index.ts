@@ -10,7 +10,7 @@ export { filmFonts, type FilmFonts, type FontOptions } from './fonts';
 export { createHand, type Beat, type Hand, type HandOptions } from './hand';
 export { startRecording, type Recording, type RecordOptions, type SaveOptions } from './record';
 export { createNarrator, type Narrator, type SayOptions } from './say';
-export { toWav, type Sound } from './sound';
+export { secondsOf, toWav, type Sound } from './sound';
 export type { Readings, Speech, Voice } from './speech';
 export { loadVoice, type VoiceOptions } from './voice';
 
