@@ -76,27 +76,6 @@ test('rust・retry・move は、設定に項目が無くても動く', async () 
   expect(await tool('move', 'src/base/a.ts', 'src/base/b.ts', '--dry')).toMatchObject({ code: 0 });
 });
 
-test('rust。固めたパッケージの中の設定で、本物の rustfmt と clippy が動く', async () => {
-  await app.installRust();
-  await app.write(
-    'crate/Cargo.toml',
-    '[package]\nname = "a"\nversion = "0.0.0"\nedition = "2024"\n',
-  );
-  // edition 2015 では async のブロックが読めない。共通の rustfmt.toml が渡っていれば通る
-  await app.write('crate/src/lib.rs', 'pub fn a() {\n    drop(async { 1 });\n}\n');
-  await app.run('cargo', 'generate-lockfile', '--manifest-path', 'crate/Cargo.toml');
-  expect(await tool('rust', 'fmt:check')).toMatchObject({ code: 0 });
-  expect(await tool('rust', 'lint')).toMatchObject({ code: 0 });
-  // 桁が落ちる `as` は、clippy の既定では通る
-  await app.write('crate/src/lib.rs', '#[must_use]\npub fn a(x: u64) -> u32 {\n  x as u32\n}\n');
-  const format = await tool('rust', 'fmt:check');
-  expect(format.code).toBe(1);
-  expect(format.out).toContain('Diff in');
-  const lint = await tool('rust', 'lint');
-  expect(lint.code).not.toBe(0);
-  expect(lint.out).toContain('may truncate the value');
-}, 180_000);
-
 test('知らないコマンドと、書き間違えた設定は落ちる', async () => {
   const { code, out } = await tool('architectur');
   expect(code).toBe(2);

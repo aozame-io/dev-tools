@@ -43,7 +43,7 @@ const KEYS: Record<keyof DevToolsConfig, readonly string[]> = {
   coverage: ['files', 'except', 'min', 'report'],
   cssModules: ['styles', 'code', 'except'],
   move: ['aliases', 'except'],
-  rust: ['lints', 'needs'],
+  rust: ['lints', 'needs', 'strict', 'off', 'fmtToolchain', 'maxLines'],
 };
 
 /** 設定に無い名前が書いてあれば、その名前（`architecture.layer` など） */

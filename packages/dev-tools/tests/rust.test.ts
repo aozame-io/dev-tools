@@ -6,6 +6,7 @@ import { expect, test } from 'bun:test';
 import { chmod, rm } from 'node:fs/promises';
 import { delimiter, join, resolve } from 'node:path';
 
+import { STRICT_LINTS } from '../src/index';
 import { type Rust, rust as run } from '../src/rust';
 import { project } from './project';
 
@@ -16,9 +17,9 @@ async function repository(files: Readonly<Record<string, string>>): Promise<stri
   // cargo locate-project は、1 つのワークスペースの crate と同じく、一番上の Cargo.toml を答える
   const answer = `[ "$1" = locate-project ] && echo "${root}/Cargo.toml" && exit 0`;
   const stub = (name: string): string =>
-    `#!/bin/sh\n${answer}\necho "${name} $*" >> "${root}/.git/calls"\n[ "$FAILS" != "${name} $1" ]\n`;
+    `#!/bin/sh\n${answer}\necho "\${CLIPPY_CONF_DIR:+CLIPPY_CONF_DIR=$CLIPPY_CONF_DIR }${name} $*" >> "${root}/.git/calls"\n[ "$FAILS" != "${name} $1" ]\n`;
   await Promise.all(
-    ['rustup', 'rustfmt', 'cargo', 'pkg-config'].map(async (name) => {
+    ['rustup', 'rustfmt', 'cargo', 'pkg-config', 'ast-grep'].map(async (name) => {
       const path = join(root, '.git/stubs', name);
       await Bun.write(path, stub(name));
       await chmod(path, 0o755);
@@ -117,6 +118,87 @@ test('設定の lints は、既定の決まりに足される', async () => {
   expect(calls.at(-1)).toContain('--deny=warnings ');
   expect(calls.at(-1)).toEndWith(' --deny=clippy::unwrap_used');
 });
+
+test('strict は、厳しい決まりと共通の clippy.toml を足す。off に書いたものは外す', async () => {
+  const lint = async (config: Rust): Promise<string> => {
+    const { code, calls } = await rust(await repository(CRATES), 'lint', { config });
+    expect(code).toBe(0);
+    return calls.at(-1) ?? '';
+  };
+  const usual = await lint({ off: { 'clippy::exit': '理由' } });
+  expect(usual).toStartWith('cargo clippy ');
+  expect(usual).not.toContain('--deny=clippy::unwrap_used');
+  const strict = await lint({ strict: true, off: { 'clippy::exit': '理由' }, lints: ['x'] });
+  expect(strict).toStartWith(`CLIPPY_CONF_DIR=${SHARED}/rust cargo clippy `);
+  expect(strict).toContain(' --deny=clippy::pedantic ');
+  expect(strict).toContain(' --deny=clippy::unwrap_used ');
+  expect(strict).not.toContain('--deny=clippy::exit');
+  expect(strict).toEndWith(' --deny=x');
+});
+
+test.each(['clippy.toml', '.clippy.toml', 'crates/a/clippy.toml'])(
+  '%s があれば、strict でも共通の clippy.toml を渡さない',
+  async (own) => {
+    const root = await repository({ ...CRATES, [own]: '' });
+    const { calls } = await rust(root, 'lint', { config: { strict: true } });
+    expect(calls.at(-1)).toStartWith('cargo clippy ');
+  },
+);
+
+test('STRICT_LINTS をパッケージの入口から読める。重なりは無い', () => {
+  expect(STRICT_LINTS).toContain('clippy::unwrap_used');
+  expect(new Set(STRICT_LINTS).size).toBe(STRICT_LINTS.length);
+});
+
+test('fmtToolchain を書くと、その nightly と、nightly 用の設定で整形する', async () => {
+  const config = { fmtToolchain: 'nightly-2026-11-20' };
+  const { calls } = await rust(await repository(CRATES), 'fmt:check', { config });
+  expect(calls).toEqual([
+    'rustup toolchain install nightly-2026-11-20 --profile minimal --component rustfmt',
+    `rustup run nightly-2026-11-20 rustfmt --check --config-path ${SHARED}/rust/rustfmt.toml crates/a/src/lib.rs crates/a/src/unused.rs`,
+  ]);
+  const moving = await rust(await repository(CRATES), 'fmt', {
+    config: { fmtToolchain: 'nightly' },
+  });
+  expect(moving).toEqual({ code: 1, calls: [] });
+});
+
+test('style は、ルールの試験をしてから、全部のファイルを見る', async () => {
+  const config = { off: { 'vec-new': '理由', 'unused-suppression': '理由' } };
+  const { code, calls } = await rust(await repository(CRATES), 'style', { config });
+  expect(code).toBe(0);
+  expect(calls).toEqual([
+    `ast-grep test -c ${SHARED}/rust/sgconfig.yml --skip-snapshot-tests`,
+    `ast-grep scan -c ${SHARED}/rust/sgconfig.yml --error --off=vec-new --off=unused-suppression crates/a/src/lib.rs crates/a/src/unused.rs`,
+  ]);
+  const failed = await rust(await repository(CRATES), 'style', { fails: 'ast-grep scan' });
+  expect(failed.code).toBe(1);
+});
+
+test('style は、ast-grep が無ければ落ちる', async () => {
+  const root = await repository(CRATES);
+  const git = Bun.which('git') ?? '';
+  await Bun.$`mkdir -p .git/only && ln -s ${git} .git/only/git`.cwd(root);
+  expect(await run(root, 'style', {}, { PATH: join(root, '.git/only') })).toBe(1);
+});
+
+test('files は、行数の上限と off を設定で変えられる', async () => {
+  const root = await repository({ ...CRATES, 'crates/a/src/lib.rs': '//\n'.repeat(301) });
+  expect(await rust(root, 'files')).toMatchObject({ code: 1 });
+  expect(await rust(root, 'files', { config: { maxLines: 301 } })).toMatchObject({ code: 0 });
+  const off = { 'long-file': '理由' };
+  expect(await rust(root, 'files', { config: { off } })).toMatchObject({ code: 0 });
+});
+
+test.each([{ 'clippy::exti': '理由' }, { 'clippy::exit': ' ' }])(
+  'off に、無い決まりか空の理由を書くと落ちる: %p',
+  async (off) => {
+    expect(await rust(await repository(CRATES), 'lint', { config: { off } })).toEqual({
+      code: 1,
+      calls: [],
+    });
+  },
+);
 
 const NEEDS: Rust = {
   needs: [{ manifests: ['Cargo.toml'], command: ['pkg-config', '--exists', 'x'], why: 'x が無い' }],

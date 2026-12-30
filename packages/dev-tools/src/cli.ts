@@ -14,7 +14,8 @@ const USAGE = `使い方: dev-tools <コマンド>
   conventions [--latest]               aozame-io の共通の決まり（Bun・lefthook など。--latest は Bun が最新かも見る）
   coverage                             bun test --coverage の結果（ファイルごとの下限と、読まれていないファイル）
   css-modules                          CSS Modules のクラスの書き間違いと使い残し
-  rust <fmt | fmt:check | lint | test>   Rust の整形・検査・試験（Rust が無ければ何もしない）
+  rust <fmt | fmt:check | lint | style | files | test>
+                                       Rust の整形・検査・試験（Rust が無ければ何もしない）
   move <今の場所> <新しい場所> [...]       ファイルを動かし、指している所を書き直す（--map <file.json>・--dry）
   retry <秒> <回数> <コマンド> [引数...]    時間の上限をつけて動かし、落ちたらやり直す
 設定は ${CONFIG_FILE}`;
