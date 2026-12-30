@@ -548,6 +548,9 @@ of a sentence, for example to hold a title card.
 The arrow of `showPointer` is `#film-pointer`. Hide it where nothing is pointed at, such as a title card, with CSS:
 `#film-pointer { visibility: hidden }`.
 
+While it records, `startRecording` lays an invisible `<div id="film-cover">` over the page. Without it, Chrome drops
+about 0.25 seconds of frames when the part of the page that moves changes size.
+
 ### Fonts
 
 On a machine without Japanese fonts, Chrome draws Japanese in a Chinese font and says nothing. `into` gives every page

@@ -154,6 +154,50 @@ test('声の `|` に合わせて、手で押す', async () => {
   expect(shown).toEqual(['ここを押します']);
 });
 
+test.each([
+  ['ふつうの画面', 'show'],
+  ['showModal で開いた画面', 'showModal'],
+])(
+  '描き直す範囲が途中で変わっても、こまが抜けない（%s）',
+  async (_name, open) => {
+    const times: number[] = [];
+    const start = page.screencast.start.bind(page.screencast);
+    page.screencast.start = (options = {}) =>
+      start({
+        ...options,
+        async onFrame(frame) {
+          times.push(frame.timestamp);
+          await options.onFrame?.(frame);
+        },
+      });
+    const recording = await startRecording(page);
+    // 撮り始めてからページを移っても効く
+    await page.goto(
+      pages.at(`<style>i { position: fixed; left: 0; width: 400px; height: 200px; will-change: transform }
+      #b { top: 220px; height: 80px }</style><dialog id="d"><i id="a"></i><i id="b"></i></dialog>
+      <script>d.${open}();
+      const began = performance.now();
+      const step = (now) => {
+        const color = Math.floor(now / 16) % 2 ? '#e00' : '#0a0';
+        a.style.background = color;
+        if (now - began > 2000) b.style.background = color;
+        requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step)</script>`),
+    );
+    const began = Date.now() + 200;
+    await page.waitForTimeout(3000);
+    await recording.stop();
+    const moving = times.filter((time) => time > began);
+    const gaps = moving.slice(1).map((time, index) => time - (moving[index] ?? time));
+    expect(gaps.length).toBeGreaterThan(20);
+    // 膜が無いと、範囲の変わった所で 250 ミリ秒より長くあく
+    expect(Math.max(...gaps)).toBeLessThan(240);
+    expect(await page.locator('#film-cover').count()).toBe(0);
+  },
+  10_000,
+);
+
 test('声を作っているあいだも、画面の動きが止まらずに写る', async () => {
   const worker = new Worker(new URL('slowVoice.ts', import.meta.url));
   const narrator = createNarrator({
