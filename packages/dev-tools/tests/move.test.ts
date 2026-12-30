@@ -1,5 +1,5 @@
 /** ファイルの移動（src/move）: 動かしたあとに、何が書き直されるか */
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 
 import { move } from '../src/move/move';
 import { expandMoves, rewriteAll } from '../src/move/rewrite';
@@ -47,7 +47,7 @@ test('動かしたファイル、それを指すファイル、書いてある�
     ],
     tracked,
   );
-  expect(Object.fromEntries(rewriteAll(files, tracked, moves, ALIASES))).toEqual({
+  expect(Object.fromEntries(rewriteAll(files, tracked, moves, ALIASES).changed)).toEqual({
     // its own imports, seen from the new folder; a file that moved along stays next to it
     'src/shots.ts':
       "import { pixels } from './pixels';\nimport { isOk } from '../checks';\nimport { ui } from '../screens/part';\nexport const shots = [pixels, isOk, ui];\n",
@@ -73,7 +73,7 @@ test('フォルダは中身ごと動き、index は短い形のまま', () => {
     ['src/screens/part.ts', 'src/views/part.ts'],
     ['src/screens/index.ts', 'src/views/index.ts'],
   ]);
-  const changed = rewriteAll(files, tracked, moves, ALIASES);
+  const { changed } = rewriteAll(files, tracked, moves, ALIASES);
   expect(changed.get('src/make.ts')).toContain("import './views';");
   expect(changed.get('src/shots.ts')).toContain("from './views/part'");
   // seen from the new folder, the same file is still one level up
@@ -100,7 +100,7 @@ test('設定に無い別名は触らない', () => {
   const code = new Map([
     ['src/make.ts', "a('#internal/pixels'); b('#lib/pixels'); import './pixels';"],
   ]);
-  const changed = rewriteAll(code, tracked, moves, { '#lib/': 'src/' });
+  const { changed } = rewriteAll(code, tracked, moves, { '#lib/': 'src/' });
   // 別名の指すフォルダの外に出たものは、別名では書けないのでそのまま残る
   expect(changed.get('src/make.ts')).toBe(
     "a('#internal/pixels'); b('#lib/pixels'); import '../lib/pixels';",
@@ -153,4 +153,116 @@ test('--dry は何も変えず、--map は表で動かす。数の合わない�
   expect(await text(root, 'src/a.ts')).toBe("import './deep/b';\n");
   expect(await move(root, ['src/a.ts'])).toBe(2);
   expect(await move(root, [])).toBe(2);
+});
+
+/** `src/vite/` を `src/compile/vite/` に動かしたあとの、`src/vite/project.ts` の中身 */
+async function moveVite(source: string): Promise<string> {
+  const root = await project({
+    'src/index.ts': 'export {};\n',
+    'src/vite/index.ts': 'export {};\n',
+    'src/vite/project.ts': source,
+  });
+  await Bun.$`git init -q && git add .`.cwd(root);
+  expect(await move(root, ['src/vite', 'src/compile/vite'])).toBe(0);
+  return text(root, 'src/compile/vite/project.ts');
+}
+
+test('パスではない、点だけの文字列は書き直さない', async () => {
+  const source = [
+    "const env = { BASE_URL: mode === 'development' ? '/' : './' };",
+    "const up = spec.startsWith('../') || spec === '..' || spec === '.' || spec === '../..';",
+    "const web = new URL('../', 'https://example.com/a/b/');",
+    "const inner = join(import.meta.dir, 'a', '..');",
+    '',
+  ].join('\n');
+  expect(await moveVite(source)).toBe(source);
+});
+
+test('点だけでも、import の行き先と import.meta から見たパスは直す', async () => {
+  const source = [
+    "import { a } from '..';",
+    "export * from '../';",
+    "import './';",
+    "const b = await import('../');",
+    "mock.module('..', () => b);",
+    "const up = join(import.meta.dir, '..', 'x');",
+    "const url = new URL('..', import.meta.url);",
+    "const here = new URL('./', import.meta.url);",
+    '',
+  ].join('\n');
+  expect(await moveVite(source)).toBe(
+    [
+      "import { a } from '../..';",
+      "export * from '../../';",
+      // 一緒に動いたものは、そのまま
+      "import './';",
+      "const b = await import('../../');",
+      "mock.module('../..', () => b);",
+      "const up = join(import.meta.dir, '../..', 'x');",
+      "const url = new URL('../../', import.meta.url);",
+      "const here = new URL('./', import.meta.url);",
+      '',
+    ].join('\n'),
+  );
+});
+
+test('フォルダを指す import は、index が動いた先を指し、同じ名前のファイルと取り違えない', () => {
+  const code = new Map([['src/views/a.ts', "import '..';\nimport './part/';\n"]]);
+  const all = new Set([
+    'src.ts',
+    'src/index.ts',
+    'src/views/a.ts',
+    'src/views/part.ts',
+    'src/views/part/index.ts',
+  ]);
+  const moves = expandMoves(
+    [
+      ['src/index.ts', 'index.ts'],
+      ['src/views/part', 'src/part'],
+      ['src.ts', 'other.ts'],
+      ['src/views/part.ts', 'src/views/other.ts'],
+    ],
+    all,
+  );
+  expect(rewriteAll(code, all, moves).changed.get('src/views/a.ts')).toBe(
+    "import '../..';\nimport '../part/';\n",
+  );
+});
+
+test('import 以外で書き直した行だけを、行の番号つきで返す', () => {
+  const code = new Map([
+    ['src/a.ts', "import './b';\nconst name = './b';\nconst path = 'src/b.ts';\n"],
+    ['docs/A.md', '# A\n\n[b](../src/b.ts)\n'],
+  ]);
+  const all = new Set([...code.keys(), 'src/b.ts']);
+  const moves = expandMoves([['src/b.ts', 'src/deep/b.ts']], all);
+  expect(rewriteAll(code, all, moves).others).toEqual([
+    { file: 'src/a.ts', line: 2, before: "const name = './b';", after: "const name = './deep/b';" },
+    {
+      file: 'src/a.ts',
+      line: 3,
+      before: "const path = 'src/b.ts';",
+      after: "const path = 'src/deep/b.ts';",
+    },
+    { file: 'docs/A.md', line: 3, before: '[b](../src/b.ts)', after: '[b](../src/deep/b.ts)' },
+  ]);
+});
+
+test('import 以外で書き直した行を、そのファイルが今ある場所で出す', async () => {
+  const root = await project({
+    'src/a.ts': "import './b';\nread('./b');\n",
+    'src/b.ts': 'export {};\n',
+  });
+  await Bun.$`git init -q && git add .`.cwd(root);
+  const log = spyOn(console, 'log').mockImplementation(() => {});
+  try {
+    const args = ['src/a.ts', 'src/deep/a.ts'];
+    await move(root, [...args, '--dry']);
+    expect(log.mock.calls.flat()).toContain("src/a.ts:2\n  - read('./b');\n  + read('../b');");
+    log.mockClear();
+    await move(root, args);
+    expect(log.mock.calls.flat()).toContain("src/deep/a.ts:2\n  - read('./b');\n  + read('../b');");
+  } finally {
+    log.mockRestore();
+  }
 });

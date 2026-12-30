@@ -457,8 +457,12 @@ With `customRules` for [links](#markdown-links) too, list both.
 
 ### move
 
-`dev-tools move <from> <to>`, with `--dry` to only count and `--map <file.json>` for many. It moves with git and rewrites
+`dev-tools move <from> <to>`, with `--dry` to only show what it would do and `--map <file.json>` for many. It moves with git and rewrites
 imports, links and written paths. Globs and paths put together in code are not rewritten, so run your checks afterwards.
+
+A string of only dots, such as `'./'` or `'..'`, is rewritten only in an import, or next to `import.meta.dir` or
+`import.meta.url`. Every line rewritten outside an import is listed at the end; read them, because a string that looks
+like a path may mean something else.
 
 ```ts
 move: {
