@@ -228,7 +228,7 @@ the file has changed, and lints in the `rustflags` of a cargo config are dropped
 | [`dev-tools conventions`](#conventions)               | what differs from the conventions of aozame-io: Bun, lefthook, no Node            |
 | [`dev-tools coverage`](#coverage)                     | files below the minimum, and files that no test loads                             |
 | [`dev-tools css-modules`](#css-modules)               | class names that do not exist, and classes that nothing reads                     |
-| [`dev-tools rust`](#rust)                             | format, clippy and tests of all Rust code; does nothing without Rust              |
+| [`dev-tools rust`](#rust)                             | format, clippy, style and tests of all Rust code; does nothing without Rust       |
 | [`@aozame/dev-tools/token-rules`](#token-rules)       | raw values where a design token belongs, unknown tokens, left and right           |
 | [`@aozame/dev-tools/markdown-links`](#markdown-links) | relative links to files and headings that are not there                           |
 | [`@aozame/dev-tools/markdown-text`](#markdown-text)   | bare URLs and vague link texts, also in Japanese and Chinese                      |
@@ -373,12 +373,16 @@ An exception needs a reason, and is an error once nothing differs there.
 
 ### rust
 
-`dev-tools rust <fmt | fmt:check | lint | test>`. It uses the shared [`clippy.args`](#clippy),
+`dev-tools rust <fmt | fmt:check | lint | style | files | test>`. It uses the shared [`clippy.args`](#clippy),
 and the shared [`rustfmt.toml`](#rustfmt) unless your root has its own. Works without settings.
 
 ```ts
 rust: {
-  lints: ['clippy::unwrap_used'], // on top of the ones that are always on
+  strict: true, // the stricter lints, for `lint`
+  fmtToolchain: 'nightly-2026-11-20', // the stricter format, for `fmt` and `fmt:check`
+  maxLines: 300, // for `files`; this is the default
+  off: { 'clippy::exit': 'The exit code is the answer of this program' }, // what you leave out, and why
+  lints: ['clippy::float_cmp_const'], // on top of the ones that are always on
   // Crates that need something of the system. Without it they are left to CI, where they are never skipped
   needs: [
     {
@@ -390,6 +394,27 @@ rust: {
   ],
 },
 ```
+
+The stricter rules are off until you ask for them, one by one:
+
+|                | What it adds                                                                                                                  |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `strict`       | about 125 lints against panics, lost errors and two ways to write one thing, each [with its reason](./src/rust/lints.ts)      |
+| `fmtToolchain` | sorted and merged imports, formatted code in comments, and more that only a nightly rustfmt can do. It only formats           |
+| `rust style`   | [rules](./rust/rules) that clippy lacks, such as no `mod a { … }` and no `not(windows)`. Needs `ast-grep` in your `mise.toml` |
+| `rust files`   | `long-file`, `derive-order`, `long-comment` (140 characters) and `blank-line`                                                 |
+
+`off` takes the names of all of these except what `fmtToolchain` adds. An unknown name is an error, and so is a missing
+reason. For one place, write `#[expect(clippy::…, reason = "…")]`, or `// ast-grep-ignore: <rule>` on the line before.
+If you have ast-grep rules of your own, turn `unused-suppression` off here: it cannot know them.
+
+- `strict` passes the shared `clippy.toml`, which lets tests panic. If your repository has its own, only that one counts:
+  clippy cannot merge two, so start from [a copy](./rust/clippy.toml)
+- The lints and the `clippy.toml` are for the Rust version in the
+  [`rust-toolchain.toml`](https://github.com/aozame-io/dev-tools/blob/main/rust-toolchain.toml) of this repository. Another
+  version can stop at a lint or a setting it does not know
+- `wildcard_enum_match_arm` says nothing about a `match` that has an arm with `#[cfg]`
+- To run clippy yourself, such as for another `--target`, `import { STRICT_LINTS } from '@aozame/dev-tools'`
 
 ### token-rules
 

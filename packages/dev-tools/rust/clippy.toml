@@ -1,0 +1,53 @@
+# clippy の決まりのうち、オンとオフでないもの（設定に `rust: { strict: true }` と書いたときに効く）。どの決まりを見るかは src/rust/lints.ts。
+# 使う側に clippy.toml があれば、そちらだけが効く（clippy は 2 つを合わせられない）
+# 試験は、落ちて知らせるのが仕事なので、落ちる書き方を許す
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-print-in-tests = true
+allow-dbg-in-tests = true
+# 2 行以上のブロックは、最後の `;` を中に置いてよい
+semicolon-outside-block-ignore-multiline = true
+# `{name}` と `{}` を混ぜない。変数だけのものは、いつも中に書く
+allow-mixed-uninlined-format-args = false
+# `match` で外して早く抜ける所は、どの型でも `let … else`
+matches-for-let-else = "AllTypes"
+# ファイルの頭は `mod`・`use` の順。その下は、読む順（使う関数の近く）に置く
+# 種類の一覧は clippy の版ごとに決まっていて、合わないと設定の誤りで止まる。rust-toolchain.toml の版と一緒に直す
+source-item-ordering = ["module"]
+module-item-order-groupings = [
+  [
+    "mod",
+    [
+      "extern_crate",
+      "mod",
+      "foreign_mod",
+    ],
+  ],
+  [
+    "use",
+    [
+      "use",
+    ],
+  ],
+  [
+    "rest",
+    [
+      "macro",
+      "global_asm",
+      "static",
+      "const",
+      "ty_alias",
+      "enum",
+      "struct",
+      "union",
+      "trait",
+      "trait_alias",
+      "impl",
+      "fn",
+      "test_binder_constraints",
+    ],
+  ],
+]
+module-items-ordered-within-groupings = "none"
