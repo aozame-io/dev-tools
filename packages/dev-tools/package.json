@@ -69,6 +69,7 @@
     "hook-env.sh",
     "rustfmt.toml",
     "clippy.args",
+    "rust",
     "oxfmt.js",
     "oxfmt.d.ts",
     "stylelint.js",

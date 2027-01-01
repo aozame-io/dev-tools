@@ -27,6 +27,8 @@ shfmt = "3.15.0"
 # ワークフローの書き間違い（キー・式・ジョブやステップの参照・action の入力）と、run: のシェルを見る（lint:actions タスク）。
 # actionlint の後継（mise の registry が actionlint の代わりに勧めているもの）
 arbitre = "3.1.0"
+# Rust の書き方の決まり（packages/dev-tools/rust/rules）の試験が使う
+ast-grep = "0.51.4"
 
 [hooks]
 # SKIP_DEPS があれば飛ばす（Release は依存を使わない）。
