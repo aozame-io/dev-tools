@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 
 import type { Page } from '@playwright/test';
 
+import { drawCover } from './page/cover';
 import { filmTime, LONGEST, mix, toWav, type Sound } from './sound';
 
 /** 最後のこまを、少なくともこれだけ見せる（秒） */
@@ -60,6 +61,26 @@ export function frameList(frames: readonly { at: number }[], ended: number): str
   return [...lines, `file '${String(frames.length - 1)}.jpg'`].join('\n');
 }
 
+/** 膜をかける。別のページへ移っても、かけ直す。答えは、膜を外す関数 */
+async function cover(page: Page): Promise<() => Promise<void>> {
+  const draw = async (on: boolean): Promise<void> => {
+    try {
+      await page.evaluate(drawCover, on);
+    } catch {
+      // 移っている途中か、もう閉じたページ
+    }
+  };
+  const again = (): void => {
+    void draw(true);
+  };
+  page.on('domcontentloaded', again);
+  await draw(true);
+  return () => {
+    page.off('domcontentloaded', again);
+    return draw(false);
+  };
+}
+
 export async function startRecording(
   page: Page,
   { ffmpeg }: RecordOptions = {},
@@ -72,6 +93,11 @@ export async function startRecording(
   const frames: { data: Buffer; at: number }[] = [];
   /** 入れる音と、鳴らし始めた時刻（秒） */
   const sounds: { sound: Sound; at: number }[] = [];
+  const uncover = await cover(page);
+  const stop = async (): Promise<void> => {
+    await page.screencast.stop();
+    await uncover();
+  };
   await page.screencast.start({
     // 省くと 800×800 に縮む
     size,
@@ -87,7 +113,7 @@ export async function startRecording(
     async save(file, { width, crf = 28, audio = '96k' } = {}) {
       // 止まっている間はこまが来ないので、最後のこまは、ここまで見せていたことにする
       const ended = Date.now() / 1000;
-      await page.screencast.stop();
+      await stop();
       if (frames.length === 0) throw new Error(`1 こまも撮れていない: ${file}`);
       const work = await mkdtemp(join(tmpdir(), 'dev-tools-film-'));
       try {
@@ -108,6 +134,6 @@ export async function startRecording(
         await rm(work, { recursive: true, force: true });
       }
     },
-    stop: () => page.screencast.stop(),
+    stop,
   };
 }
